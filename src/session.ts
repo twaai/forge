@@ -327,6 +327,7 @@ export class ForgeSessionBase {
   _live_refresh_again = false;
 
   _reset_plain_chat?(): void;
+  _restore_session_extra?(payload: Record<string, any>): void;
 
   constructor(on_event?: EventSink | null) {
     this._event_sink = on_event ?? null;
@@ -2263,22 +2264,28 @@ export class ForgeSessionBase {
 
   _public_session_payload(): Record<string, any> {
     const payload = this._session_payload();
-    for (const key of ['chat', 'draft', 'anvil']) {
+    for (const key of ['chat', 'draft', 'anvil', 'plain_chat']) {
       payload[key] = ForgeSessionBase._public_turns(payload[key] || []);
     }
     return payload;
   }
 
-  async _autosave(): Promise<void> {
+  _save_current_session(): boolean {
     if (this._history_store === null || this._session_id === null) {
-      return;
+      return true;
     }
     try {
       this._history_store.save_session(this._session_id, this._session_payload());
       this._emit('session', null, { action: 'saved', id: this._session_id });
+      return true;
     } catch (error) {
       this._emit('error', null, { message: `history save failed: ${_exc_msg(error)}` });
+      return false;
     }
+  }
+
+  async _autosave(): Promise<void> {
+    this._save_current_session();
   }
 
   list_sessions(): SessionRow[] {
@@ -2470,6 +2477,12 @@ export class ForgeSessionBase {
   }
 
   _fresh_session(workspace = '', shell = false, web = false, project_id = ''): Record<string, any> {
+    /* Persist the outgoing conversation before changing its id or clearing
+       its in-memory history. This also covers turns changed since the last
+       completion autosave. */
+    if (!this._save_current_session()) {
+      return { ok: false, error: 'Could not save the current chat. Please check storage and try again.' };
+    }
     const previous_workspace = this._session_workspace;
     this._session_workspace = workspace;
     if (previous_workspace !== workspace) {
@@ -2555,6 +2568,10 @@ export class ForgeSessionBase {
     } catch (error) {
       return { ok: false, error: _exc_msg(error) };
     }
+    /* Save the currently open chat before replacing its session state. */
+    if (!this._save_current_session()) {
+      return { ok: false, error: 'Could not save the current chat. Please check storage and try again.' };
+    }
     this._session_id = session_id;
     this._apply_session_mode(payload);
     this._chat_history = [...(payload['chat'] || [])];
@@ -2572,6 +2589,7 @@ export class ForgeSessionBase {
       },
     };
     this._draft_history = [...(payload['draft'] || [])];
+    this._restore_session_extra?.(payload);
     this._anvil_history = [...(payload['anvil'] || [])];
     this._anvil_reports = [...(payload['anvil_reports'] || [])];
     this._last_draft = payload['last_draft'] ?? null;
@@ -2614,6 +2632,9 @@ export class ForgeSessionBase {
     if (session_id !== this._session_id) {
       return { ok: true };
     }
+    /* The active chat was deliberately deleted; do not let new_session's
+       outgoing-chat save recreate the file we just removed. */
+    this._session_id = null;
     return this.new_session();
   }
 
