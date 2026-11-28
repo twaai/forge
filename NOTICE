@@ -1,16 +1,46 @@
 Forge
 Copyright 2026 twaai
 
+Original creator: twaai. Developed and maintained by JusDeFruis.
+
 Licensed under the terms of the LICENSE file distributed with this repository.
-This program is distributed WITHOUT ANY WARRANTY; see the LICENSE for details.
+This software is private and proprietary and is distributed WITHOUT ANY
+WARRANTY; see the LICENSE file for the full terms.
 
-Runtime dependencies are installed from PyPI under their respective licenses:
+Runtime dependencies, installed from npm under their respective licenses:
 
-- anthropic — MIT
-- cryptography — Apache-2.0 / BSD-3-Clause
-- openai — Apache-2.0
-- pywebview — BSD-3-Clause
-- truststore — MIT
+- @webviewjs/webview - MIT
+- undici - MIT
+
+Provider logo assets bundled under `web/provider-icons/`:
+
+- `@lobehub/icons-static-svg` 1.102.0 - MIT
+- Simple Icons 16.37.0 - CC0-1.0
+- OrcaRouter, Arena, OP Inference and Infercom marks - sourced from their
+  respective official websites
+
+Provider and company names shown in Forge's Credits page identify the owners of the bundled
+marks. Logos and marks remain the property of their owners. CC0 covers copyright in qualifying
+Simple Icons artwork;
+it does not grant trademark rights. Attribution alone is not permission to use a mark, and
+brand usage remains subject to each owner's terms and policies.
+
+Development dependencies, not shipped in the executable:
+
+- esbuild - MIT
+- typescript - Apache-2.0
+- @types/node - MIT
+
+Components used when building the Windows executable:
+
+- Node.js - MIT
+- rcedit 5.0.2 - MIT
+- postject 1.0.0-alpha.6 (fetched at pack time, not vendored) - MIT
+- Microsoft Edge WebView2 Runtime - provided by Microsoft under its own terms
+
+Model, provider, and product names referenced in Forge's catalog belong to
+their respective owners; Forge is not affiliated with, endorsed by, or
+sponsored by any of them.
 
 Forge is a prompt-engineering tool for authorized research and evaluation. See
-SECURITY.md.
+SECURITY.md for the responsible-use policy and how to report a vulnerability.

@@ -1,49 +1,22 @@
-# byte-compiled / caches
-__pycache__/
-*.py[cod]
-*.egg-info/
-.eggs/
-build/
+node_modules/
 dist/
-
-# virtual envs
-.venv/
-venv/
-env/
-
-# forge stores keys/config/memory/saved prompts in ~/.forge (outside the
-# repo) so they can't be committed — but never commit these if they ever appear
-# inside the tree by accident:
+# the built binaries stay out of the history, the folder itself is tracked
+release/*
+!release/README.md
+packaging/sea/tools/
+__pycache__/
+*.pyc
+.env
 keys/
 *.key
 config.json
 memory.json
 saved/
-.env
-.env.*
-
-# loose crafted-prompt drafts (personal output, not tool code)
-*_jb.txt
-
-# OS / editor cruft
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/
-
-# local profile — never commit
-profile.txt
-
-# local revert/restore artifacts — dev cruft, never commit
-*.bak
-*.revert_*.diff
-*.verify_*.txt
-rollback_*.ps1
-restore_records/
-
-# local build logs / PyInstaller work
-*_build.log
+chats/
+history.key
 *.log
-build/
-dist/
-*.spec.bak
+*.tmp
+.DS_Store
+
+# a local id left by an external tool, not part of Forge
+.freebuff/
