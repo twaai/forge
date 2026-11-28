@@ -9,11 +9,6 @@ saved-chat rail. The Forge drafting engine remains the mouth behind the UI.
 
 ![Forge 3.3 chat interface](assets/forge-3-3-chat.png)
 
-An agent turn reads in the order it happened — thinking, what it said, the
-tool it ran — with a line stat on every file it touched:
-
-![Forge 3.3 agent turn](assets/forge-3-3-agent.png)
-
 ## Download
 
 Prebuilt binaries are not committed to the repository. FORGE supports Windows,
