@@ -107,6 +107,15 @@ function _client_reasoning(client: P.Client | null): Record<string, string> {
 export class Forge3Session extends ForgeSessionBase {
   constructor(on_event?: EventSink | null) {
     super(on_event);
+    /* The base constructor can load a chat before this class's fields are
+       initialized. Restore the persisted plain transcript after initialization. */
+    if (this._history_store && this._session_id) {
+      try {
+        this._restore_session_extra(this._history_store.load_session(this._session_id));
+      } catch {
+        /* The base loader already reports unreadable history. */
+      }
+    }
     const overlay = load_overlay();
     if (overlay) {
       Object.assign(this._cfg, overlay);
@@ -414,6 +423,22 @@ export class Forge3Session extends ForgeSessionBase {
     this._plain_context_history = null;
     this._plain_context_note = '';
     this._chat_compactions.forge = { summary: '', through: 0 };
+  }
+
+  override _session_payload(): Record<string, any> {
+    const payload = super._session_payload();
+    const history = Array.isArray(this._plain_history) ? this._plain_history : [];
+    payload['plain_chat'] = history.filter((turn) => turn.role !== 'system');
+    return payload;
+  }
+
+  override _restore_session_extra(payload: Record<string, any>): void {
+    const turns = Array.isArray(payload['plain_chat']) ? payload['plain_chat'] as ChatMessage[] : [];
+    this._plain_history = turns.length
+      ? [{ role: 'system', content: PLAIN_CHAT_SYSTEM }, ...turns]
+      : [];
+    this._plain_context_history = null;
+    this._plain_context_note = '';
   }
 
   /** true when the message is plain conversation, not prompt work */
