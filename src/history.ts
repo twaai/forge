@@ -35,6 +35,10 @@ export function _plain(text: any): string {
 }
 
 export function _primary_turns(payload: Record<string, any>): any[] {
+  const plain_chat = payload['plain_chat'] || [];
+  if (Array.isArray(plain_chat) && plain_chat.length > 0) {
+    return plain_chat;
+  }
   const chat = payload['chat'] || [];
   if (Array.isArray(chat) && chat.length > 0) {
     return chat;
