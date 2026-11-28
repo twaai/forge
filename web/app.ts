@@ -193,6 +193,7 @@ interface ProjectItem {
 
 interface SessionPayload {
   draft?: Turn[];
+  plain_chat?: Turn[];
   chat?: Turn[];
 }
 
@@ -335,6 +336,7 @@ interface EventPayload {
   let backends: BackendItem[] = [];
   let sessions: SessionItem[] = [];
   let activeId: string = '';
+  let sessionsRefreshRevision = 0;
   let pending: PendingTurn | null = null;
   let pendingImages: PendingImage[] = [];
   let streamBuf: string = '';
@@ -689,12 +691,12 @@ async function fetchLiveModels(force = false): Promise<void> {
 
   const busy = (): boolean => phase !== 'idle' && phase !== 'ready';
 
-  /* leaving a chat mid-stream stops its generation first, so orphaned
-     tokens can never land in the chat we are switching to */
-  const stopIfBusy = (): void => {
-    if (!busy()) return;
-    const api = bridge();
-    if (api) api.stop().catch(() => {});
+  /* Session changes must not cancel an in-flight answer. Wait for it to finish,
+     then let the user switch so every completed turn is saved to its chat. */
+  const canChangeSession = (): boolean => {
+    if (!busy()) return true;
+    toast('Wait for the current answer to finish before switching chats');
+    return false;
   };
 
   const paintSendButton = () => {
@@ -1738,6 +1740,7 @@ async function fetchLiveModels(force = false): Promise<void> {
   const sessionTurns = (payload: SessionPayload | undefined): Turn[] => {
     if (!payload) return [];
     if (payload.draft && payload.draft.length) return payload.draft;
+    if (payload.plain_chat && payload.plain_chat.length) return payload.plain_chat;
     return payload.chat || [];
   };
 
@@ -1754,7 +1757,7 @@ async function fetchLiveModels(force = false): Promise<void> {
   const chatInProject = (project_id: string) => {
     const api = bridge();
     if (!api) return;
-    stopIfBusy();
+    if (!canChangeSession()) return;
     api.new_session({ project_id }).then((result: any) => {
       if (!result || !result.ok) {
         toast((result && result.error) || 'could not start a chat');
@@ -2130,9 +2133,9 @@ async function fetchLiveModels(force = false): Promise<void> {
 
   const loadSession = (id: string) => {
     if (id === activeId) return;
+    if (!canChangeSession()) return;
     const api = bridge();
     if (!api) return;
-    stopIfBusy();
     api.load_session(id).then((result: any) => {
       if (!result || !result.ok) {
         toast((result && result.error) || 'could not load');
@@ -2151,15 +2154,19 @@ async function fetchLiveModels(force = false): Promise<void> {
   const refreshSessions = (preferId?: string): Promise<void> => {
     const api = bridge();
     if (!api) return Promise.resolve();
+    const revision = ++sessionsRefreshRevision;
     return api.list_sessions().then((rows: SessionItem[]) => {
-      sessions = rows || [];
-      return api.get_state();
-    }).then((next: StateData) => {
-      applyState(next);
+      if (revision !== sessionsRefreshRevision) return null;
+      return api.get_state().then((next: StateData) => ({ rows: rows || [], next }));
+    }).then((result: { rows: SessionItem[]; next: StateData } | null) => {
+      if (!result || revision !== sessionsRefreshRevision) return;
+      sessions = result.rows;
+      applyState(result.next);
       if (preferId) activeId = preferId;
       paintSessions();
       paintTitle();
     }).catch((error: any) => {
+      if (revision !== sessionsRefreshRevision) return;
       toast('could not refresh chats');
       if (window.console) console.error(error);
     });
@@ -3971,7 +3978,10 @@ try {
     if (event === 'session') {
       if (payload.action === 'new') resetThread([]);
       if (payload.action === 'loaded' && payload.payload) resetThread(sessionTurns(payload.payload));
-      refreshSessions(typeof payload.id === 'string' ? payload.id : undefined);
+      /* A save refreshes metadata only. Preferring that saved id can race a
+         new/load event and visually switch the sidebar back to the old chat. */
+      const activeChange = payload.action === 'new' || payload.action === 'loaded';
+      refreshSessions(activeChange && typeof payload.id === 'string' ? payload.id : undefined);
       return;
     }
 
@@ -4177,7 +4187,7 @@ try {
   ($el('newChat') as HTMLButtonElement).addEventListener('click', () => {
     const api = bridge();
     if (!api) return;
-    stopIfBusy();
+    if (!canChangeSession()) return;
     api.new_session().then((result: any) => {
       if (!result || !result.ok) {
         toast((result && result.error) || 'could not start a chat');
