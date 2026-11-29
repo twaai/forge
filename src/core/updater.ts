@@ -5,8 +5,8 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { APP_VERSION } from './version';
 
-const RELEASE_API = 'https://api.github.com/repos/twaai/forge/releases?per_page=1';
-const RELEASE_PAGE = 'https://github.com/twaai/forge/releases';
+const RELEASE_API = 'https://api.github.com/repos/twaai/Forge-3.3/releases?per_page=1';
+const RELEASE_PAGE = 'https://github.com/twaai/Forge-3.3/releases';
 const MAX_ASSET_BYTES = 500 * 1024 * 1024;
 
 interface ReleaseAsset { name: string; size: number; browser_download_url: string }
