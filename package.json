@@ -1,8 +1,8 @@
 {
   "name": "forge",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "private": true,
-  "description": "Forge 3.3 desktop prompt workshop — TypeScript edition",
+  "description": "Forge 3.3.1 desktop prompt workshop — TypeScript edition",
   "type": "module",
   "main": "dist/main.js",
   "scripts": {

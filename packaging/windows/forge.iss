@@ -1,10 +1,9 @@
 #ifndef AppVersion
-  #define AppVersion "3.3.0"
+  #define AppVersion "3.3.1"
 #endif
-#define AppMajorMinor "3.3"
 
 #define AppName "Forge"
-#define AppExeName "Forge-" + AppMajorMinor + "-windows-x64.exe"
+#define AppExeName "Forge-" + AppVersion + "-windows-x64.exe"
 
 [Setup]
 AppId={{4E8C040C-7148-4E81-8A84-FF7A778EA30A}
@@ -27,7 +26,7 @@ CloseApplications=yes
 RestartApplications=no
 SetupIconFile=..\..\forge.ico
 OutputDir=..\..\release
-OutputBaseFilename=Forge-3.3-windows-x64-setup
+OutputBaseFilename=Forge-{#AppVersion}-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
 VersionInfoVersion={#AppVersion}.0

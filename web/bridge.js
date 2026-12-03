@@ -1,4 +1,4 @@
-/* FORGE 3.3 — page-side shim: window.pywebview.api over the WebviewJS IPC bridge. */
+/* FORGE 3.3.1 — page-side shim: window.pywebview.api over the WebviewJS IPC bridge. */
 (() => {
   'use strict';
   if (window.pywebview) return;
@@ -38,7 +38,11 @@
   const post = (method, args) =>
     new Promise((resolve, reject) => {
       const id = ++seq;
-      const timeoutMs = method === 'install_update' ? 10 * 60 * 1000 : 60000;
+      /* A folder dialog can stay open while the user browses, so it gets the
+         same long leash as an installer instead of failing after one minute. */
+      const timeoutMs = method === 'install_update' || method === 'pick_folder_native' || method === 'pick_file_native'
+        ? 10 * 60 * 1000
+        : 60000;
       pending.set(id, { resolve, reject, sent: false, frame: JSON.stringify({ id, method, args }) });
       if (!timer) timer = setTimeout(flush, 0);
       setTimeout(() => {
@@ -57,7 +61,7 @@ const METHODS = [
     'model_choices', 'probe_opencode', 'pin_model', 'backend_catalog', 'update_config',
     'save_key', 'delete_key', 'connect_gateway', 'disconnect_gateway',
     'minimize', 'toggle_maximize', 'close', 'drag_by',
-    'browse_workspace', 'fetch_live_models', 'list_skills', 'skill_catalogue', 'delete_skill',
+    'browse_workspace', 'pick_folder_native', 'pick_file_native', 'fetch_live_models', 'list_skills', 'skill_catalogue', 'delete_skill',
     'check_for_updates', 'install_update'
   ];
 

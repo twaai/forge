@@ -15,6 +15,8 @@ import * as config from './core/config';
 import * as codexAuth from './core/auth/codexAuth';
 import * as opencodeAuth from './core/auth/opencodeAuth';
 import * as apiGateways from './core/auth/apiGateways';
+import * as gatewayState from './core/auth/gatewayState';
+import * as opencodeApp from './core/auth/opencodeApp';
 import * as drafter from './core/drafter';
 import { ECO_MODES, compress_message, estimate_tokens, normalize_eco_mode } from './core/eco';
 import * as hold from './core/hold';
@@ -542,6 +544,7 @@ export class ForgeSessionBase {
       rooms: room_state,
       any_busy: Object.values(room_state).some((value) => value['busy']),
       auto_compact: Boolean(this._cfg['auto_compact'] ?? true),
+      eco_mode: normalize_eco_mode(this._cfg['eco_mode']),
       chat_backend: this._cfg['chat_backend'],
       chat_model: this._cfg['chat_model'],
       hold: Boolean(this._cfg['hold'] ?? true),
@@ -1131,9 +1134,15 @@ export class ForgeSessionBase {
       global_hold || persona.uses_anthropic_compact(primary_model, backend_name);
     const hold_max = Math.min(4, Math.max(1, Math.trunc(Number(job.config['hold_max'] ?? 4))));
     const fallback_model = String(job.config['chat_fallback'] || '').trim();
-    const models = [primary_model];
+    const requested = [primary_model];
     if (global_hold && fallback_model && fallback_model !== primary_model) {
-      models.push(fallback_model);
+      requested.push(fallback_model);
+    }
+    const models = backend_name === 'opencode'
+      ? requested.filter((model) => P.backend_offers_model(backend_name, model))
+      : requested;
+    if (!models.length) {
+      throw new Error(`OpenCode no longer offers the pinned model ${primary_model}. Pick another with Ctrl+M.`);
     }
     const drafts: Array<[string, string, string]> = [];
     const usage_total = { input: 0, output: 0 };
@@ -1384,6 +1393,23 @@ export class ForgeSessionBase {
     });
   }
 
+  /** Where an OpenCode app session for this turn should live: the opened
+      Forge project when there is one, otherwise the per-session sandbox. */
+  _opencode_project_dir(): string {
+    const workspace = String(this._session_workspace || '').trim();
+    if (workspace) return workspace;
+    const id = String(this._session_id ?? 'default')
+      .replace(/[^A-Za-z0-9_-]/g, '')
+      .slice(0, 64) || 'default';
+    const dir = path.join(P.FORGE3_HOME, 'sandbox', id);
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch {
+      /* the CLI will use its own directory if this one cannot be made */
+    }
+    return dir;
+  }
+
   async _run_draft(job: Job, slot: RoomState): Promise<void> {
     const sanitized = drafter.sanitize_user_ask(job.text);
     this._last_goal = job.text;
@@ -1398,7 +1424,18 @@ export class ForgeSessionBase {
       profile,
       learned,
     );
+    const backend_name = String(job.config['draft_backend'] ?? '');
     const backend = P.get_backend(job.config['draft_backend']);
+    if (backend_name === 'opencode') {
+      /* the app's CLI creates its OpenCode project from this directory: use
+         Forge's workspace, or this session's private sandbox when no project
+         was opened. */
+      opencodeApp.set_project_dir(this._opencode_project_dir());
+      opencodeApp.set_session_id(this._session_id ?? '');
+    }
+    if (backend_name === 'opencode' && !P.backend_offers_model(backend_name, job.config['draft_model'])) {
+      throw new Error(`OpenCode no longer offers the pinned model ${job.config['draft_model']}. Pick another with Ctrl+M.`);
+    }
     const client = P.open_client(backend, null, config.tls_verify(job.config), job.config['gateway_session_id']);
     const output = await this._stream(
       job,
@@ -2034,7 +2071,7 @@ export class ForgeSessionBase {
       another box, a colleague's account, a container. The credential is
       validated before anything is written and lands in the locked keys folder
       as an owner-only file, never in config.json. */
-  connect_gateway(gateway: string, credential: string): Record<string, any> {
+  async connect_gateway(gateway: string, credential: string): Promise<Record<string, any>> {
     const name = String(gateway || '').trim();
     const backend = P.BACKENDS[name];
     if (!backend || !backend.gateway) {
@@ -2043,16 +2080,40 @@ export class ForgeSessionBase {
     if (backend.dialect !== 'codex' && !['opencode', 'opencode-console', 'opencode-go', 'vercel-gateway', 'cloudflare-gateway'].includes(name)) {
       return { ok: false, error: `${name} has no manual connection yet` };
     }
+    const text = String(credential ?? '').trim();
+    /* An empty credential is how the reader reconnects a gateway whose login
+       is still on this machine but which they disconnected. Nothing is
+       pasted; Forge simply stops ignoring that login again. */
+    if (!text) {
+      if (!gatewayState.is_disabled(name)) {
+        return { ok: false, error: 'paste the credential first' };
+      }
+      gatewayState.enable(name);
+      const status = P.gateway_status(null).find((item) => item.id === name);
+      if (!status || !status.connected) {
+        gatewayState.disable(name);
+        return {
+          ok: false,
+          error: 'no credential for that gateway is left on this machine — connect it manually',
+        };
+      }
+      const state = this.get_state();
+      this._emit('state', null, { state });
+      return { ok: true, state, models: this.model_choices() };
+    }
     try {
       if (backend.dialect === 'codex') {
-        codexAuth.store_credential(credential);
+        codexAuth.store_credential(text);
       } else if (name === 'opencode') {
-        opencodeAuth.store_credential(credential);
+        opencodeAuth.store_credential(text);
       } else if (name === 'vercel-gateway' || name === 'cloudflare-gateway') {
-        apiGateways.connect(name, credential);
+        apiGateways.connect(name, text);
       } else {
-        opencodeAuth.store_gateway_credential(name, credential);
+        opencodeAuth.store_gateway_credential(name, text);
       }
+      /* the reader just asked for this gateway, so its credential counts
+         again from here on */
+      gatewayState.enable(name);
     } catch (error) {
       return { ok: false, error: _exc_msg(error) };
     }
@@ -2075,6 +2136,10 @@ export class ForgeSessionBase {
     if (!backend || !backend.gateway) {
       return { ok: false, error: 'that is not a gateway' };
     }
+    /* Remember the reader's choice first. Codex and OpenCode keep their login
+       in another app, and Console/Go fall back to the shared Zen key, so
+       deleting only Forge's stored file would leave them looking connected. */
+    gatewayState.disable(name);
     if (backend.dialect === 'codex') {
       codexAuth.clear_stored();
     } else if (name === 'opencode') {
@@ -2325,10 +2390,29 @@ export class ForgeSessionBase {
   remove_project(project_id: string): Record<string, any> {
     const id = String(project_id || '');
     const current = this.list_projects();
-    const next = current.filter((project) => project['id'] !== id);
-    if (next.length === current.length) {
+    const project = current.find((item) => String(item['id']) === id);
+    if (!project) {
       return { ok: false, error: 'project not found' };
     }
+    /* A project owns its chats. Removing the project while leaving them in the
+       history turns them into ordinary chats in the same folder, with no way
+       back to the project they belonged to. Delete them first, including their
+       sandboxes, then remove the project itself. */
+    const owned = this.list_sessions()
+      .filter((row) => String(row['project_id'] || '') === id)
+      .map((row) => String(row['id']));
+    let replacement_id = '';
+    if (owned.length) {
+      if (Object.values(this._rooms).some((slot) => slot.busy)) {
+        return { ok: false, error: 'stop active rooms before deleting a project' };
+      }
+      for (const session_id of owned) {
+        const removed = this.delete_session(session_id);
+        if (!removed.ok) return removed;
+        if (removed.id) replacement_id = String(removed.id);
+      }
+    }
+    const next = current.filter((item) => String(item['id']) !== id);
     const persisted = this._persist_config({ projects: next });
     if (!persisted.ok) return persisted;
     this._cfg = persisted.cfg;
@@ -2338,7 +2422,7 @@ export class ForgeSessionBase {
     }
     const state = this.get_state();
     this._emit('state', null, { state });
-    return { ok: true, state };
+    return { ok: true, state, deleted: owned.length, id: replacement_id || undefined };
   }
 
   _tool_permission(request: { kind?: string; detail?: string } | null): Promise<string> {

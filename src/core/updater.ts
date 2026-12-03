@@ -86,7 +86,7 @@ export async function install_update(expectedTag: string): Promise<Record<string
   }
   const suffix = targetAsset();
   if (!suffix) return { ok: false, error: `Forge does not publish a binary for ${process.platform}/${process.arch} yet.` };
-  const stableName = semver(tag) ? `forge-${tag.split('.').slice(0, 2).join('.')}-${suffix}`.toLowerCase() : '';
+  const stableName = semver(tag) ? `forge-${tag}-${suffix}`.toLowerCase() : '';
   const asset = release.assets?.find(item => item.name.toLowerCase() === stableName) ||
     release.assets?.find(item => /^forge[-_]/i.test(item.name) && item.name.toLowerCase().includes(suffix.toLowerCase()));
   if (!asset || !/^https:\/\/github\.com\//i.test(asset.browser_download_url) || asset.size <= 0 || asset.size > MAX_ASSET_BYTES) {

@@ -52,6 +52,7 @@ await cp('web/index.html', 'dist/web/index.html');
 await cp('web/style.css', 'dist/web/style.css');
 await cp('web/bridge.js', 'dist/web/bridge.js');
 if (existsSync('web/forge-sword.svg')) await cp('web/forge-sword.svg', 'dist/web/forge-sword.svg');
+if (existsSync('web/twaai-logo.webp')) await cp('web/twaai-logo.webp', 'dist/web/twaai-logo.webp');
 if (existsSync('web/provider-icons')) await cp('web/provider-icons', 'dist/web/provider-icons', { recursive: true });
 if (existsSync('assets/skill-icons')) await cp('assets/skill-icons', 'dist/web/skill-icons', { recursive: true });
 console.log('build complete');

@@ -1,6 +1,6 @@
 # Contributing to Forge
 
-Forge 3.3 is a native desktop chat application for compiling and revising
+Forge 3.3.1 is a native desktop chat application for compiling and revising
 production system prompts.
 
 ## Development setup

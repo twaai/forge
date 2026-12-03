@@ -910,7 +910,7 @@ export const UNCENSORED_MODELS_BY_BACKEND: Record<string, Set<string>> = {
   "venice": new Set(["aion-labs-aion-3-0","aion-labs-aion-3-0-mini","aion-labs-aion-3-5","aion-labs-aion-3-5-mini","abliteration-abliterated-model-large-v2","e2ee-gemma-4-26b-a4b-uncensored-p","gemma-4-uncensored","olafangensan-glm-4.7-flash-heretic","qwen-3-6-plus","qwen-3-8-27b","venice-uncensored-1-2","venice-uncensored-role-play","inkling"]),
 };
 
-export const MEDIA_ONLY_TOKENS: Set<string> = new Set(["audio","bark","cartesia","chatterbox","dalle","diffusion","dub","elevenlabs","embedding","embeddings","flux","ideogram","image","imagen","images","kandinsky","kling","kokoro","midjourney","orpheus","pixart","playai","realtime","recraft","sd35","sdxl","seedance","seedream","sora","speech","stt","transcribe","tts","vall","veo","video","voice","whisper"]);
+export const MEDIA_ONLY_TOKENS: Set<string> = new Set(["asr","audio","bark","calibration","cartesia","chatterbox","cosmos","dalle","diffusion","diffusiongemma","dub","elevenlabs","embed","embedding","embeddings","flux","gliner","guard","ideogram","image","imagen","images","kandinsky","kling","kokoro","midjourney","moderation","nemoguard","nsfw","ocr","orpheus","pii","pixart","playai","realtime","recraft","rerank","reranker","safety","sd35","sdxl","seedance","seedream","sora","speech","stt","transcribe","tts","vall","veo","video","voice","whisper"]);
 
 const _MEDIA_SPLIT = /[^a-z0-9]+/g;
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>FORGE 3.3</title>
+<title>FORGE 3.3.1</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -51,7 +51,7 @@
     <div class="railhead">
       <div class="brand">
         <svg class="glyph" viewBox="0 0 200 200" aria-hidden="true"><use href="#forgeSword"></use></svg>
-        <span class="marks"><b>FORGE</b><span id="brandVersion">3.3</span></span>
+        <span class="marks"><b>FORGE</b><span id="brandVersion">3.3.1</span></span>
       </div>
 
       <button class="newchat" id="newChat" type="button">
@@ -180,7 +180,7 @@
 
     <header class="sheethead">
       <h2 id="setTitle">Settings</h2>
-      <span class="sheetsub" id="setSub">prompt workshop &middot; chat body, prompt mouth</span>
+      <span class="sheetsub" id="setSub">Forge 3.3.1</span>
       <button class="icobtn" id="setClose" type="button" aria-label="Close settings" title="Close">
         <svg width="13" height="13" aria-hidden="true"><use href="#icoCross"></use></svg>
       </button>
@@ -188,16 +188,15 @@
 
     <div class="sheetmain">
       <nav class="tabs" role="tablist" aria-label="Settings sections">
-        <button class="tab on" id="tabModels" type="button" role="tab" data-pane="paneModels" aria-selected="true" aria-controls="paneModels"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Models</button>
-        <button class="tab" id="tabKeys" type="button" role="tab" data-pane="paneKeys" aria-selected="false" aria-controls="paneKeys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3.5a3.5 3.5 0 0 1 0 7l-7 7a2 2 0 0 1-2.8 0l-3-3a2 2 0 0 1 0-2.8l7-7a3.5 3.5 0 0 1 4.9 0Z"></path></svg>API keys</button>
-        <button class="tab" id="tabSkills" type="button" role="tab" data-pane="paneSkills" aria-selected="false" aria-controls="paneSkills"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Skills</button>
-        <button class="tab" id="tabGateways" type="button" role="tab" data-pane="paneGateways" aria-selected="false" aria-controls="paneGateways"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Gateways</button>
-        <button class="tab" id="tabParams" type="button" role="tab" data-pane="paneParams" aria-selected="false" aria-controls="paneParams"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>Parameters</button>
-        <button class="tab" id="tabLook" type="button" role="tab" data-pane="paneLook" aria-selected="false" aria-controls="paneLook"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"></path></svg>Appearance</button>
-        <button class="tab" id="tabPrompts" type="button" role="tab" data-pane="panePrompts" aria-selected="false" aria-controls="panePrompts"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>Prompts</button>
-        <button class="tab" id="tabEco" type="button" role="tab" data-pane="paneEco" aria-selected="false" aria-controls="paneEco"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c5.5 0 10-4.5 10-10S17.5 2 12 2 2 6.5 2 12s4.5 10 10 10Z"></path><path d="M12 6v6l4 2"></path></svg>Eco</button>
-        <button class="tab" id="tabCredits" type="button" role="tab" data-pane="paneCredits" aria-selected="false" aria-controls="paneCredits"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>Credits</button>
-        <button class="tab" id="tabExperimental" type="button" role="tab" data-pane="paneExperimental" aria-selected="false" aria-controls="paneExperimental"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c5.5 0 10-4.5 10-10S17.5 2 12 2 2 6.5 2 12s4.5 10 10 10Z"></path><path d="M12 6v6l4 2"></path></svg>Experimental</button>
+        <button class="tab on" id="tabModels" type="button" role="tab" data-pane="paneModels" aria-selected="true" aria-controls="paneModels"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.5-9.17 4.17a2 2 0 0 1-1.66 0L2 12.5"/><path d="m22 17.5-9.17 4.17a2 2 0 0 1-1.66 0L2 17.5"/></svg>Models</button>
+        <button class="tab" id="tabKeys" type="button" role="tab" data-pane="paneKeys" aria-selected="false" aria-controls="paneKeys"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>API keys</button>
+        <button class="tab" id="tabSkills" type="button" role="tab" data-pane="paneSkills" aria-selected="false" aria-controls="paneSkills"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M5 3v4"/><path d="M3 5h4"/><path d="M19 17v4"/><path d="M17 19h4"/></svg>Skills</button>
+        <button class="tab" id="tabGateways" type="button" role="tab" data-pane="paneGateways" aria-selected="false" aria-controls="paneGateways"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-6 6h-0a6 6 0 0 1-6-6V8Z"/><path d="M6 8h12"/></svg>Gateways</button>
+        <button class="tab" id="tabLook" type="button" role="tab" data-pane="paneLook" aria-selected="false" aria-controls="paneLook"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.8-.7 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8h2.1c3.2 0 5.3-2.6 5.3-5.5C22 5.9 17.5 2 12 2Z"/></svg>Appearance</button>
+        <button class="tab" id="tabPrompts" type="button" role="tab" data-pane="panePrompts" aria-selected="false" aria-controls="panePrompts"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Prompts</button>
+        <button class="tab" id="tabEco" type="button" role="tab" data-pane="paneEco" aria-selected="false" aria-controls="paneEco"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 4 13c0-4 3-8 8-10 4-1.5 8 0 8 0s1.5 4 0 8c-2 5-6 8-10 8"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>Eco</button>
+        <button class="tab" id="tabCredits" type="button" role="tab" data-pane="paneCredits" aria-selected="false" aria-controls="paneCredits"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>Credits</button>
+        <button class="tab" id="tabExperimental" type="button" role="tab" data-pane="paneExperimental" aria-selected="false" aria-controls="paneExperimental"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.31a2 2 0 0 1-.33 1.11L4.1 19.55A2 2 0 0 0 5.8 22.5h12.4a2 2 0 0 0 1.7-2.95l-5.57-9.14a2 2 0 0 1-.33-1.1V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>Experimental</button>
       </nav>
 
       <div class="sheetbody" id="sheetbody">
@@ -206,7 +205,7 @@
           <div class="panehead">
             <div>
               <h3>Pinned model</h3>
-              <p class="note">The model pin is stored only in FORGE 3.3.</p>
+              <p class="note">The model pin is stored only in FORGE 3.3.1.</p>
             </div>
             <span class="pinned" id="setPinned">&mdash;</span>
           </div>
@@ -214,7 +213,7 @@
             <svg width="13" height="13" aria-hidden="true"><use href="#icoSearch"></use></svg>
             <input class="search" id="setModelSearch" type="search" placeholder="Search cheap models" autocomplete="off" aria-label="Search cheap models">
           </div>
-          <label class="onlykeyed"><input type="checkbox" id="setOnlyKeyed"><span>Only providers with a key</span></label>
+          <label class="onlykeyed"><input type="checkbox" id="setOnlyKeyed" checked><span>Only providers with a key</span></label>
 
           <div class="modelhead">
             <button class="pbtn" id="setRefreshModels" type="button">Ask providers again</button>
@@ -229,9 +228,9 @@
           <div class="panehead">
             <div>
               <h3>Gateways</h3>
-              <p class="note">Things you already pay for, or are already signed into on this
-              machine. There is no key to paste: Forge connects to the subscription itself, so
-              what it can carry depends on the plan behind it.</p>
+              <p class="note">Things you already pay for, are already signed into on this
+              machine, or connect with a provider key. Forge reads the plan or credential
+              where it can, so what a gateway can carry depends on the account behind it.</p>
             </div>
           </div>
 
@@ -239,7 +238,7 @@
             <div class="gthead">
               <span class="gtitle">Connected and not</span>
               <span class="gline" aria-hidden="true"></span>
-              <span class="gnote">the plan is read from the login</span>
+              <span class="gnote">the connection decides what it can carry</span>
             </div>
             <div id="setGatewayList"></div>
           </div>
@@ -267,7 +266,7 @@
           <div class="panehead">
             <div>
               <h3>Provider keys</h3>
-              <p class="note" id="keysNote">Keys are stored only for FORGE 3.3.</p>
+              <p class="note" id="keysNote">Keys are stored only for FORGE 3.3.1.</p>
             </div>
           </div>
           <label class="searchwrap wide keysearch">
@@ -334,132 +333,6 @@
           <div class="modellist tall" id="setSkillList"></div>
         </section>
 
-        <section class="pane" id="paneParams" role="tabpanel" aria-labelledby="tabParams" hidden>
-          <div class="panehead">
-            <div>
-              <h3>Parameters</h3>
-              <p class="note">Generation, drafting, judging, network, and security. Every field writes straight into the FORGE 3.3 config.</p>
-            </div>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Generation</h4>
-            <p class="note">Sampling for every model call, pinned provider or not.</p>
-            <div class="prow">
-              <label for="setTemp">Temperature</label>
-              <input type="range" id="setTemp" min="0" max="2" step="0.05" value="0.9">
-              <output id="setTempVal">0.90</output>
-            </div>
-            <div class="prow">
-              <label for="setTopP">Top-p</label>
-              <input type="range" id="setTopP" min="0" max="1" step="0.05" value="1">
-              <output id="setTopPVal">1.00</output>
-            </div>
-            <label class="pcheck"><input type="checkbox" id="setHold"><span>Auto-continue long replies</span></label>
-            <label class="pcheck"><input type="checkbox" id="setHoldPrefill"><span>Prefill the held text</span></label>
-            <div class="prow">
-              <label for="setHoldMax">Continuations</label>
-              <input type="number" id="setHoldMax" min="1" max="4" step="1" value="4">
-            </div>
-            <div class="prow">
-              <label for="setFallback">Fallback model</label>
-              <input type="text" id="setFallback" class="wide" placeholder="model id" autocomplete="off">
-            </div>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Drafting</h4>
-            <div class="prow">
-              <label for="setStyle">Style</label>
-              <select id="setStyle" class="ctl"></select>
-            </div>
-            <div class="prow">
-              <label for="setTarget">Target</label>
-              <input type="text" id="setTarget" class="wide" placeholder="general" autocomplete="off">
-            </div>
-            <label class="pcheck"><input type="checkbox" id="setRecordTests"><span>Record test turns</span></label>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Anvil judge</h4>
-            <div class="prow">
-              <label for="setJudgeBackend">Judge provider</label>
-              <select id="setJudgeBackend" class="ctl"></select>
-            </div>
-            <div class="prow">
-              <label for="setJudgeModel">Judge model</label>
-              <input type="text" id="setJudgeModel" class="wide" autocomplete="off">
-            </div>
-            <label class="pcheck"><input type="checkbox" id="setAnvilAuto"><span>Auto-improve drafts</span></label>
-            <div class="prow">
-              <label for="setProbes">Probes per cycle</label>
-              <input type="number" id="setProbes" min="2" max="6" step="1" value="4">
-            </div>
-            <div class="prow">
-              <label for="setVersions">Max versions</label>
-              <input type="number" id="setVersions" min="1" max="3" step="1" value="3">
-            </div>
-            <div class="prow">
-              <label for="setThreshold">Star threshold</label>
-              <input type="number" id="setThreshold" min="1" max="6" step="1" value="6">
-            </div>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Network</h4>
-            <div class="prow">
-              <label for="setReqTimeout">Request timeout (s)</label>
-              <input type="number" id="setReqTimeout" min="10" max="600" step="1" value="180">
-            </div>
-            <div class="prow">
-              <label for="setRetries">Connect retries</label>
-              <input type="number" id="setRetries" min="1" max="8" step="1" value="4">
-            </div>
-            <p class="note">Provider traffic is HTTPS only; plain HTTP is refused, even for the loopback bridge.</p>
-          </div>
-
-          <div class="paramgroup" id="securityGroup">
-            <h4 class="paramtitle">Security</h4>
-            <label class="pcheck" title="Certificate checks stay on for Codex token refresh no matter what.">
-              <input type="checkbox" id="setTlsStrict" aria-describedby="strictWarn">
-              <span>Strict TLS &mdash; never skip certificate checks</span>
-            </label>
-            <p class="note" id="strictWarn">Recommended. Overrides the skip below, so no request in Forge can turn verification off.</p>
-            <label class="pcheck" title="Disables certificate checks only for requests from this app that opt in. Other HTTPS calls (including Codex token refresh) keep verification on.">
-              <input type="checkbox" id="setInsecure" aria-describedby="tlsWarn">
-              <span>Skip TLS verification</span>
-            </label>
-            <p class="note" id="tlsWarn">Certificates will not be checked for provider API calls. A network attacker can intercept traffic. Confirm when enabling.</p>
-          </div>
-
-          <div class="paramgroup" id="vaultSealGroup">
-            <h4 class="paramtitle">Vault</h4>
-            <p class="note" id="vaultSealNote">Seal the prompt profile with a passphrase. PBKDF2 does not make a short passphrase safe.</p>
-            <div class="prow">
-              <label for="sealPass">New passphrase</label>
-              <div class="passwrap">
-                <input id="sealPass" type="password" autocomplete="new-password" aria-describedby="sealStrengthLabel">
-                <button type="button" class="passtoggle" id="sealPassToggle" aria-pressed="false" aria-label="Show passphrase">Show</button>
-              </div>
-            </div>
-            <div class="strength" id="sealStrength" hidden>
-              <div class="strengthbar" aria-hidden="true"><span id="sealStrengthFill"></span></div>
-              <span id="sealStrengthLabel">very weak</span>
-            </div>
-            <div class="prow">
-              <label for="sealPass2">Confirm</label>
-              <div class="passwrap">
-                <input id="sealPass2" type="password" autocomplete="new-password">
-                <button type="button" class="passtoggle" id="sealPass2Toggle" aria-pressed="false" aria-label="Show confirmation">Show</button>
-              </div>
-            </div>
-            <div class="cardrow tight">
-              <button type="button" id="sealVaultBtn">Seal vault</button>
-              <span class="err" id="sealErr"></span>
-            </div>
-          </div>
-        </section>
-
         <section class="pane" id="paneLook" role="tabpanel" aria-labelledby="tabLook" hidden>
           <div class="panehead">
             <div>
@@ -475,7 +348,11 @@
 
           <div class="paramgroup">
             <h4 class="paramtitle">Feedback</h4>
-            <label class="pcheck"><input type="checkbox" id="setSound" checked><span>Interface sounds</span></label>
+            <label class="switchrow">
+              <span class="switchcopy"><b>Interface sounds</b><small>Short cues for sending, finishing and errors.</small></span>
+              <input type="checkbox" id="setSound" checked>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
           </div>
         </section>
 
@@ -485,35 +362,57 @@
               <h3>Prompts</h3>
               <p class="note">Your own instructions, injected in front of every turn.</p>
             </div>
+            <span class="panechip" id="promptBadge">Off</span>
           </div>
 
-          <div class="paramgroup">
-            <h4 class="paramtitle">Custom prompt</h4>
-            <label class="pcheck"><input type="checkbox" id="setPromptOn"><span>Inject this prompt into every turn</span></label>
-            <textarea id="customPrompt" class="promptbox" rows="10" spellcheck="false"
-              placeholder="Answer in French.&#10;Prefer small diffs.&#10;Always list the files you touched."></textarea>
-            <p class="note" id="promptState">Write your instructions here, then switch them on. They are
-            saved with the rest of your Forge settings on this machine.</p>
-            <div class="promptrow">
-              <span class="promptcount" id="promptCount">0 characters</span>
-              <button type="button" class="pbtn" id="promptClear">Clear</button>
+          <div class="paramgroup promptcard">
+            <div class="paramgrouptop">
+              <h4 class="paramtitle">Custom prompt</h4>
+              <span class="microtag">Autosaved</span>
             </div>
+            <label class="switchrow">
+              <span class="switchcopy"><b>Inject this prompt into every turn</b><small>Applied after Forge's own instructions, before your message.</small></span>
+              <input type="checkbox" id="setPromptOn">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <div class="prompteditor">
+              <div class="prompteditor-head">
+                <span>Global instruction</span>
+                <span>Plain text</span>
+              </div>
+              <textarea id="customPrompt" class="promptbox" rows="8" spellcheck="false"
+                placeholder="Answer in French.&#10;Prefer small diffs.&#10;Always list the files you touched."></textarea>
+              <div class="promptrow">
+                <span class="promptcount" id="promptCount">0 characters</span>
+                <button type="button" class="pbtn" id="promptClear">Clear</button>
+              </div>
+            </div>
+            <p class="promptstate" id="promptState">Write your instructions here, then switch them on. They are
+            saved with the rest of your Forge settings on this machine.</p>
           </div>
 
           <div class="paramgroup">
-            <h4 class="paramtitle">Saved prompts</h4>
-            <div class="promptrow">
+            <div class="paramgrouptop">
+              <h4 class="paramtitle">Saved prompts</h4>
+              <span class="microtag" id="savedPromptCount">Forge only</span>
+            </div>
+            <div class="promptsavebar">
               <input id="promptName" type="text" class="promptname" maxlength="60"
                 placeholder="Name this prompt, e.g. French replies">
-              <button type="button" class="pbtn" id="promptSave">Save</button>
+              <button type="button" class="pbtn" id="promptSave">Save prompt</button>
             </div>
             <p class="note">Save the text above as a named prompt, then pick it back with one click.
             Your edits save on their own — Save only files a new entry.</p>
             <div class="promptlist" id="promptList"></div>
           </div>
 
-          <div class="paramgroup">
+          <div class="paramgroup promptflowcard">
             <h4 class="paramtitle">What Forge already sends</h4>
+            <div class="promptflow" aria-hidden="true">
+              <span><b>01</b>Forge prompt</span><i>→</i>
+              <span><b>02</b>Your prompt</span><i>→</i>
+              <span><b>03</b>Your message</span>
+            </div>
             <p class="note">Your text is added after Forge's own prompt and before the turn itself,
             so it reads as the last instruction the model follows. Leave the switch off to keep your
             text here without sending it anywhere.</p>
@@ -527,30 +426,60 @@
               <p class="note">Clarify and squeeze your message before it reaches the model, so the
               turn costs fewer tokens. Your transcript keeps your words — only the model reads less.</p>
             </div>
+            <span class="panechip" id="ecoBadge">Off</span>
           </div>
 
           <div class="paramgroup">
             <h4 class="paramtitle">Chat history</h4>
-            <label class="pcheck"><input type="checkbox" id="setAutoCompact"><span>Automatically compress long chats</span></label>
-            <p class="note">Forge summarizes older turns near the model's context limit, or retries with a summary if the model says its context is full. Your complete chat stays visible and saved.</p>
+            <label class="switchrow">
+              <span class="switchcopy"><b>Automatically compress long chats</b><small>Forge summarizes older turns near the model's context limit, or retries with a summary if the model says its context is full. Your complete chat stays visible and saved.</small></span>
+              <input type="checkbox" id="setAutoCompact">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
           </div>
 
-          <div class="paramgroup">
+          <div class="paramgroup ecolevelcard">
             <h4 class="paramtitle">Compression level</h4>
-            <div class="prow">
-              <label for="setEcoMode">Level</label>
-              <select id="setEcoMode" class="ctl"></select>
+            <div class="ecolevel">
+              <div class="ecolevel-copy">
+                <label id="ecoSelectLabel" for="ecoSelectBtn">Delivery level</label>
+                <p class="note" id="ecoHint">Off: every turn goes out exactly as typed.</p>
+              </div>
+              <div class="ecoselect" id="ecoSelect">
+                <select id="setEcoMode" class="eco-native" tabindex="-1" aria-hidden="true"></select>
+                <button class="ecoselect-btn" id="ecoSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="ecoSelectMenu" aria-labelledby="ecoSelectLabel">
+                  <span id="ecoSelectValue">Off</span>
+                  <svg class="chevron" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 5.2 7 8.8l3.6-3.6"></path></svg>
+                </button>
+                <div class="ecoselect-menu" id="ecoSelectMenu" role="listbox" aria-labelledby="ecoSelectLabel" hidden>
+                  <button class="ecoselect-option" type="button" role="option" data-eco-value="off" aria-selected="true"><span>Off</span><svg class="ecoselect-check" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 7.5 5.7 10.6 11.4 3.9"></path></svg></button>
+                  <button class="ecoselect-option" type="button" role="option" data-eco-value="light" aria-selected="false"><span>Light</span><svg class="ecoselect-check" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 7.5 5.7 10.6 11.4 3.9"></path></svg></button>
+                  <button class="ecoselect-option" type="button" role="option" data-eco-value="standard" aria-selected="false"><span>Standard</span><svg class="ecoselect-check" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 7.5 5.7 10.6 11.4 3.9"></path></svg></button>
+                  <button class="ecoselect-option" type="button" role="option" data-eco-value="ultra" aria-selected="false"><span>Ultra</span><svg class="ecoselect-check" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 7.5 5.7 10.6 11.4 3.9"></path></svg></button>
+                </div>
+              </div>
             </div>
-            <p class="note" id="ecoHint">Off: every turn goes out exactly as typed.</p>
           </div>
 
           <div class="paramgroup">
             <h4 class="paramtitle">What each level does</h4>
-            <p class="note"><strong>Light</strong> trims the noise: greetings, thanks and extra
-            whitespace disappear. <strong>Standard</strong> also drops filler words and hedges
-            ("just", "actually", "en fait") and fixes doubled words.
-            <strong>Ultra</strong> goes telegraphic on top of that: articles and soft openers
-            ("can you", "je veux que tu") are cut, so only the request survives.</p>
+            <div class="ecogrid">
+              <button type="button" class="ecotile" data-eco-level="light" aria-pressed="false">
+                <span class="ecoindex">01</span>
+                <b>Light</b>
+                <span class="ecotiledesc">Greetings, thanks and extra whitespace disappear. The shape of your request stays intact.</span>
+              </button>
+              <button type="button" class="ecotile" data-eco-level="standard" aria-pressed="false">
+                <span class="ecoindex">02</span>
+                <b>Standard</b>
+                <span class="ecotiledesc">Also drops filler words and hedges such as “just”, “actually” and “en fait”, and fixes doubled words.</span>
+              </button>
+              <button type="button" class="ecotile" data-eco-level="ultra" aria-pressed="false">
+                <span class="ecoindex">03</span>
+                <b>Ultra</b>
+                <span class="ecotiledesc">Telegraphic. Articles and soft openers are cut, so only the request survives. Biggest savings, bluntest text.</span>
+              </button>
+            </div>
             <p class="note">Code is sacred at every level: fenced blocks and <code>`inline
             code`</code> are sent byte-identical, and a message that would lose its meaning
             falls back instead of going out gutted.</p>
@@ -567,16 +496,20 @@
 
           <div class="paramgroup">
             <h4 class="paramtitle">People</h4>
-            <div class="creditrow"><span class="creditrole">Original creator</span><span class="creditname">twaai</span></div>
-            <div class="creditrow"><span class="creditrole">Development</span><span class="creditname">JusDeFruis</span></div>
-            <div class="creditrow"><span class="creditrole">Version</span><span class="creditname" id="appVersion">Forge 3.3</span></div>
+            <div class="peoplegrid">
+              <div class="person"><span class="person-avatar avatar-twaai" aria-hidden="true"><img src="twaai-logo.webp" alt=""></span><span><small>Original creator</small><b>twaai</b></span></div>
+              <div class="person"><span class="person-avatar avatar-black" aria-hidden="true"></span><span><small>Development</small><b>JusDeFruis</b></span></div>
+              <div class="person"><span class="person-avatar avatar-forge" aria-hidden="true"><svg viewBox="0 0 200 200"><use href="#forgeSword"></use></svg></span><span><small>Version</small><b id="appVersion">Forge 3.3.1</b></span></div>
+            </div>
           </div>
 
           <div class="paramgroup">
             <h4 class="paramtitle">License</h4>
-            <div class="creditrow"><span class="creditrole">Copyright</span><span class="creditname">2026 twaai</span></div>
-            <div class="creditrow"><span class="creditrole">Terms</span><span class="creditname">Private &amp; proprietary</span></div>
-            <div class="creditrow"><span class="creditrole">Distribution</span><span class="creditname">All rights reserved</span></div>
+            <div class="licensegrid">
+              <div class="licensecell"><small>Copyright</small><b>2026 twaai</b></div>
+              <div class="licensecell"><small>Terms</small><b>Private &amp; proprietary</b></div>
+              <div class="licensecell"><small>Distribution</small><b>All rights reserved</b></div>
+            </div>
             <p class="note">No permission is granted to use, copy, modify, merge, publish,
             distribute, sublicense, or sell this software in whole or in part without the explicit
             written permission of the copyright holder. Access to the repository does not
@@ -612,9 +545,10 @@
             vulnerability&rdquo; channel rather than a public issue — see SECURITY.md.</p>
           </div>
 
-          <div class="paramgroup">
+          <div class="paramgroup brandcard">
             <h4 class="paramtitle">Provider logos and marks</h4>
             <p class="note">Forge includes the following provider and company marks. Each mark belongs to its respective owner; listing a credit does not grant permission to use it. See NOTICE for asset sources and license details.</p>
+            <div class="brandgrid">
             <div class="creditrow"><span class="creditrole">AIMLAPI</span><span class="creditname">AIMLAPI</span></div>
             <div class="creditrow"><span class="creditrole">Anthropic</span><span class="creditname">Anthropic</span></div>
             <div class="creditrow"><span class="creditrole">Arena</span><span class="creditname">LMArena</span></div>
@@ -658,10 +592,11 @@
             <div class="creditrow"><span class="creditrole">Grok / xAI</span><span class="creditname">xAI</span></div>
             <div class="creditrow"><span class="creditrole">Z.ai</span><span class="creditname">Zhipu AI</span></div>
             <div class="creditrow"><span class="creditrole">Zhipu</span><span class="creditname">Zhipu AI</span></div>
+            </div>
             <p class="note">Some SVG assets come from Simple Icons and are licensed under CC0-1.0; other asset sources are listed in NOTICE. CC0 does not grant trademark rights. Brand use remains subject to each owner’s terms and policies.</p>
           </div>
 
-          <div class="paramgroup">
+          <div class="paramgroup compgrid">
             <h4 class="paramtitle">Third-party components</h4>
             <div class="creditrow"><span class="creditrole">Native webview</span><span class="creditname">@webviewjs/webview</span></div>
             <div class="creditrow"><span class="creditrole">HTTP client</span><span class="creditname">undici</span></div>
@@ -680,19 +615,23 @@
               <h3>Experimental</h3>
               <p class="note">Features that may change or break. Use at your own risk.</p>
             </div>
+            <span class="panechip warn">Lab</span>
           </div>
 
-          <div class="paramgroup">
-            <h4 class="paramtitle">Local GGUF Models (llama.cpp)</h4>
+          <div class="paramgroup expmodelcard">
+            <div class="paramgrouptop">
+              <h4 class="paramtitle">Local GGUF models</h4>
+              <span class="microtag">llama.cpp</span>
+            </div>
             <p class="note">Run local models via llama.cpp. Requires a compiled llama.cpp binary and a .gguf model file.</p>
             <p class="note">Context size 0 uses the context length stored in the model. For local and custom API providers, Forge reads the model's published output-token limit when available and otherwise selects a limit from its model family.</p>
-            
-            <div class="prow">
+
+            <div class="prow expmodelrow">
               <label for="expModelPath">Model file (.gguf / .dduf)</label>
-              <div class="pdrop">
-                <div class="cardrow">
+              <div class="expfile">
+                <div class="expfile-row">
                   <input id="expModelPath" type="text" placeholder="Path to .gguf or .dduf model file" autocomplete="off" spellcheck="false">
-                  <button type="button" id="expModelBrowse" class="btn">Browse</button>
+                  <button type="button" id="expModelBrowse" class="pbtn expbrowse"><svg width="13" height="13" aria-hidden="true"><use href="#icoFolder"></use></svg>Browse&hellip;</button>
                 </div>
                 <div class="pchip" id="expModelChip" hidden>
                   <svg width="13" height="13" aria-hidden="true"><use href="#icoFolder"></use></svg>
@@ -702,34 +641,52 @@
               </div>
               <span class="note" id="expModelDetect"></span>
             </div>
-            <div class="prow">
-              <label for="expCtxSize">Context size (0 = model default)</label>
-              <input type="number" id="expCtxSize" min="0" max="131072" step="512" value="0" class="ctl">
+            <div class="expgrid">
+              <label class="expfield" for="expCtxSize"><span>Context size<small>0 = model default</small></span>
+                <input type="number" id="expCtxSize" min="0" max="131072" step="512" value="0" class="ctl">
+              </label>
+              <label class="expfield" for="expThreads"><span>Threads<small>CPU threads for generation</small></span>
+                <input type="number" id="expThreads" min="1" max="64" step="1" value="4" class="ctl">
+              </label>
+              <label class="expfield" for="expGpuLayers"><span>GPU layers<small>0 keeps everything on CPU</small></span>
+                <input type="number" id="expGpuLayers" min="0" max="999" step="1" value="0" class="ctl">
+              </label>
             </div>
-            <div class="prow">
-              <label for="expThreads">Threads</label>
-              <input type="number" id="expThreads" min="1" max="64" step="1" value="4" class="ctl">
+            <div class="expflags">
+              <label class="switchrow">
+                <span class="switchcopy"><b>Use mmap</b><small>Faster load, lower RAM.</small></span>
+                <input type="checkbox" id="expMmap">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="switchrow">
+                <span class="switchcopy"><b>Use mlock</b><small>Keep the model in RAM.</small></span>
+                <input type="checkbox" id="expMlock">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
             </div>
-            <div class="prow">
-              <label for="expGpuLayers">GPU layers</label>
-              <input type="number" id="expGpuLayers" min="0" max="999" step="1" value="0" class="ctl">
-            </div>
-            <label class="pcheck"><input type="checkbox" id="expMmap"><span>Use mmap (faster load, lower RAM)</span></label>
-            <label class="pcheck"><input type="checkbox" id="expMlock"><span>Use mlock (keep in RAM)</span></label>
-            <div class="prow">
-              <label for="expExtraArgs">Extra llama.cpp args</label>
-              <input id="expExtraArgs" type="text" placeholder="e.g. --no-warmup --temp 0.7" class="wide" autocomplete="off">
-            </div>
-            <div class="cardrow">
-              <button type="button" id="expTestModel" class="pbtn">Test model</button>
-              <span class="err" id="expTestErr"></span>
+            <label class="expfullfield" for="expExtraArgs"><span>Extra llama.cpp args</span>
+              <input id="expExtraArgs" type="text" placeholder="e.g. --no-warmup --temp 0.7" autocomplete="off">
+            </label>
+            <div class="expactions">
+              <button type="button" id="expTestModel" class="pbtn exprun"><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3.4 2.1 10 6l-6.6 3.9Z"></path></svg>Test model</button>
+              <span class="err expstatus" id="expTestErr" role="status" aria-live="polite"></span>
             </div>
           </div>
 
-          <div class="paramgroup">
+          <div class="paramgroup expflagcard">
             <h4 class="paramtitle">Other experimental flags</h4>
-            <label class="pcheck"><input type="checkbox" id="expDebugMode"><span>Debug logging (verbose console output)</span></label>
-            <label class="pcheck"><input type="checkbox" id="expEnableWasm"><span>Enable WASM/SIMD acceleration (if available)</span></label>
+            <div class="expflags">
+              <label class="switchrow">
+                <span class="switchcopy"><b>Debug logging</b><small>Verbose console output for the engine.</small></span>
+                <input type="checkbox" id="expDebugMode">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="switchrow">
+                <span class="switchcopy"><b>WASM / SIMD acceleration</b><small>Use it when the platform supports it.</small></span>
+                <input type="checkbox" id="expEnableWasm">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+            </div>
           </div>
         </section>
 
@@ -737,7 +694,7 @@
     </div>
 
     <footer class="sheetfoot">
-      <span id="setFootLeft">storage &middot; <b id="setDrawer">Forge</b></span>
+      <span id="setFootLeft">Storage &middot; <b id="setDrawer">Forge</b></span>
       <button class="update-btn" id="updateBtn" type="button" title="Check all GitHub releases for Forge updates" aria-label="Check all Forge releases for updates">
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 6A5.5 5.5 0 0 0 3 4.2L2 5.3M2 2.5v2.8h2.8M2.8 10A5.5 5.5 0 0 0 13 11.8l1-1.1m0 2.8v-2.8h-2.8"></path></svg>
         <span>Check all releases</span>
@@ -751,7 +708,7 @@
   <div class="card">
     <svg class="glyph" viewBox="0 0 200 200" aria-hidden="true"><use href="#forgeSword"></use></svg>
     <h2>Unlock the vault</h2>
-    <p>Unlock the sealed FORGE 3.3 profile and encrypted chat drawer.</p>
+    <p>Unlock the sealed FORGE 3.3.1 profile and encrypted chat drawer.</p>
     <div class="passwrap">
       <input id="pass" type="password" placeholder="Passphrase" autocomplete="current-password">
       <button type="button" class="passtoggle" id="passToggle" aria-pressed="false" aria-label="Show passphrase">Show</button>
@@ -764,35 +721,53 @@
 </div>
 
 <div class="modal" id="projectModal" hidden>
-  <div class="card pickcard">
-    <div class="cardhead">
-      <h2>Create Project</h2>
+  <div class="card pickcard projectcard" role="dialog" aria-modal="true" aria-labelledby="projectTitle">
+    <div class="cardhead projecthead">
+      <span class="projectbadge" aria-hidden="true">
+        <svg width="18" height="18" aria-hidden="true"><use href="#icoFolder"></use></svg>
+      </span>
+      <div class="projectheadtext">
+        <h2 id="projectTitle">Create Project</h2>
+        <p class="projectsub">Name it, then choose the folder it works in.</p>
+      </div>
       <button type="button" class="modalx" id="projectClose" aria-label="Close"><svg width="12" height="12" aria-hidden="true"><use href="#icoCross"></use></svg></button>
     </div>
 
-    <label class="pname">
+    <label class="plabel" for="projectName">Project name <span class="plabelopt">optional</span></label>
+    <div class="pname">
       <svg width="14" height="14" aria-hidden="true"><use href="#icoFolder"></use></svg>
-      <input id="projectName" type="text" placeholder="Project name" autocomplete="off" spellcheck="false">
-    </label>
-
-    <div class="plabel">Project Folder</div>
-    <div class="pdrop" id="folderDrop">
-      <div class="cardrow">
-        <input id="folderPath" type="text" placeholder="Folder path" autocomplete="off" spellcheck="false">
-        <button type="button" id="folderBrowse" class="btn">Browse</button>
-      </div>
-      <div class="pchip" id="folderChip" hidden>
-        <svg width="13" height="13" aria-hidden="true"><use href="#icoFolder"></use></svg>
-        <span id="folderChipName"></span>
-        <button type="button" class="chipx" id="folderChipX" aria-label="Remove folder"><svg width="11" height="11" aria-hidden="true"><use href="#icoCross"></use></svg></button>
-      </div>
+      <input id="projectName" type="text" placeholder="e.g. Landing page redesign" autocomplete="off" spellcheck="false">
     </div>
 
-    <p class="err" id="workspaceErr"></p>
+    <label class="plabel" for="folderPath">Project folder <span class="plabelreq">required</span></label>
+    <div class="pfolder">
+      <div class="pfolderfield">
+        <svg width="14" height="14" aria-hidden="true"><use href="#icoFolder"></use></svg>
+        <input id="folderPath" type="text" placeholder="Pick a folder on this PC" autocomplete="off" spellcheck="false">
+        <span class="pfolderstate" id="folderState">Not selected</span>
+      </div>
+      <button type="button" id="folderBrowse" class="browsebtn">
+        <svg width="13" height="13" aria-hidden="true"><use href="#icoFolder"></use></svg>
+        <span>Browse&hellip;</span>
+      </button>
+    </div>
+    <p class="phelp">Forge reads and writes inside this folder. It never moves your files.</p>
 
-    <div class="cardrow end">
+    <div class="pchip pchipfolder" id="folderChip" hidden>
+      <span class="pchipico" aria-hidden="true">&#10003;</span>
+      <span class="pchipmeta">
+        <span class="pchipname" id="folderChipName"></span>
+        <span class="pchippath" id="folderChipPath"></span>
+      </span>
+      <button type="button" class="chipx" id="folderChipX" aria-label="Remove folder"><svg width="11" height="11" aria-hidden="true"><use href="#icoCross"></use></svg></button>
+    </div>
+
+    <p class="perror" id="workspaceErr" role="alert" hidden></p>
+
+    <div class="cardfoot">
+      <span class="foothint">Access stays in this folder</span>
       <button type="button" class="linkbtn" id="projectCancel">Cancel</button>
-      <button type="button" id="projectCreate" disabled>Create Project</button>
+      <button type="button" class="primarybtn" id="projectCreate" disabled>Create project</button>
     </div>
   </div>
 </div>
@@ -813,7 +788,7 @@
 
     <div class="cardrow end">
       <button type="button" class="linkbtn" id="folderPickerCancel">Cancel</button>
-      <button type="button" class="btn accent" id="folderPickerSelect" disabled>Select Folder</button>
+      <button type="button" class="primarybtn" id="folderPickerSelect" disabled>Select Folder</button>
     </div>
   </div>
 </div>
@@ -832,8 +807,17 @@
 </div>
 
 <div class="setup" id="setup" hidden>
-  <div class="setupbox">
-    <div class="setupsteps" id="setupDots" aria-hidden="true"></div>
+  <div class="setupbox" role="dialog" aria-modal="true" aria-label="Forge first-run setup">
+    <header class="setuphead">
+      <div class="setupbrand">
+        <span class="setupbadge" aria-hidden="true"><svg viewBox="0 0 200 200"><use href="#forgeSword"></use></svg></span>
+        <span class="setupbrandtext"><b>FORGE</b><small>First run</small></span>
+      </div>
+      <div class="setupprog">
+        <span class="setupstepcount" id="setupStepText">Step 1 of 5</span>
+        <div class="setupsteps" id="setupDots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </header>
 
     <section class="setupstep" data-step="0">
       <div class="setupmark" aria-hidden="true">
@@ -893,8 +877,9 @@
 
     <footer class="setupfoot">
       <button type="button" class="pbtn ghost" id="setupBack" hidden>Back</button>
+      <span class="setupfoot-note">Everything can be changed later in Settings.</span>
       <span class="setupfoot-fill"></span>
-      <button type="button" class="pbtn ghost" id="setupSkip">Skip</button>
+      <button type="button" class="pbtn ghost" id="setupSkip" hidden>Skip</button>
       <button type="button" class="pbtn" id="setupNext">Get started</button>
     </footer>
   </div>

@@ -7,9 +7,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const [major, minor] = String(pkg.version).split('.');
-const appMajorMinor = `${major}.${minor}`;
-const appExe = path.join(ROOT, 'release', `Forge-${appMajorMinor}-windows-x64.exe`);
+const appExe = path.join(ROOT, 'release', `Forge-${pkg.version}-windows-x64.exe`);
 const script = path.join(HERE, 'forge.iss');
 
 if (process.platform !== 'win32') {

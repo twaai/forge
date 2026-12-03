@@ -18,5 +18,3 @@ history.key
 *.tmp
 .DS_Store
 
-# a local id left by an external tool, not part of Forge
-.freebuff/

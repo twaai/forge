@@ -64,7 +64,7 @@ export async function fetch_page(raw_url: string, signal?: AbortSignal): Promise
         method: 'GET',
         headers: {
           'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5',
-          'User-Agent': `Forge-${APP_VERSION.slice(0, 3)}/1.0 (+desktop agent)`,
+          'User-Agent': `Forge/${APP_VERSION} (+desktop agent)`,
         },
         verify: true,
         redirect: 'manual',

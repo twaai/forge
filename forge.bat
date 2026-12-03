@@ -20,12 +20,12 @@ if /I "%~1"=="--setup-only" goto :setup
 pushd "%ROOT%"
 
 if not exist "%ROOT%node_modules" (
-    echo [FORGE 3.3] Installing Node dependencies...
+    echo [FORGE 3.3.1] Installing Node dependencies...
     call npm install --no-fund --no-audit
     if errorlevel 1 goto :install_failed
 )
 
-echo [FORGE 3.3] Building...
+echo [FORGE 3.3.1] Building...
 call npm run build
 if errorlevel 1 goto :build_failed
 
@@ -42,28 +42,28 @@ call npm run build
 set "CODE=%ERRORLEVEL%"
 popd
 if not "%CODE%"=="0" exit /b %CODE%
-echo FORGE 3.3 setup verified
+echo FORGE 3.3.1 setup verified
 exit /b 0
 
 :node_missing
-echo [FORGE 3.3] Node.js was not found.
-echo [FORGE 3.3] Install Node.js 24.22.1 or newer from https://nodejs.org/ and rerun forge.bat.
+echo [FORGE 3.3.1] Node.js was not found.
+echo [FORGE 3.3.1] Install Node.js 24.22.1 or newer from https://nodejs.org/ and rerun forge.bat.
 exit /b 1
 
 :node_old
-echo [FORGE 3.3] Node.js 24.22.1 or newer is required. Found: %NODE_VER%
-echo [FORGE 3.3] Install a newer Node.js from https://nodejs.org/ and rerun forge.bat.
+echo [FORGE 3.3.1] Node.js 24.22.1 or newer is required. Found: %NODE_VER%
+echo [FORGE 3.3.1] Install a newer Node.js from https://nodejs.org/ and rerun forge.bat.
 exit /b 1
 
 :node_unknown
-echo [FORGE 3.3] Could not read the Node.js version from "node -v".
-echo [FORGE 3.3] Reinstall Node.js 24.22.1 or newer from https://nodejs.org/ and rerun forge.bat.
+echo [FORGE 3.3.1] Could not read the Node.js version from "node -v".
+echo [FORGE 3.3.1] Reinstall Node.js 24.22.1 or newer from https://nodejs.org/ and rerun forge.bat.
 exit /b 1
 
 :install_failed
-echo [FORGE 3.3] npm install failed. Check the connection and rerun forge.bat.
+echo [FORGE 3.3.1] npm install failed. Check the connection and rerun forge.bat.
 exit /b 1
 
 :build_failed
-echo [FORGE 3.3] The TypeScript build failed. Fix the reported errors and rerun forge.bat.
+echo [FORGE 3.3.1] The TypeScript build failed. Fix the reported errors and rerun forge.bat.
 exit /b 1

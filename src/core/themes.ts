@@ -11,6 +11,7 @@ export const THEMES: ThemeOption[] = [
   { id: 'onyx', label: 'Onyx Quench', note: 'graphite dark with a sky-steel edge' },
   { id: 'verdigris', label: 'Verdigris', note: 'patina green, copper heat' },
   { id: 'neon', label: 'Neon Foundry', note: 'violet night, magenta spark' },
+  { id: 'sakura', label: 'Sakura Dusk', note: 'plum night, petal light' },
   { id: 'frost', label: 'Frostlight', note: 'snowfield daylight, cold blue' },
   { id: 'parchment', label: 'Old Parchment', note: 'warm paper, sepia ink' },
 ];

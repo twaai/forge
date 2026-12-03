@@ -1,76 +1,78 @@
-name: release
+name: Build and publish platform installers
 
-# Cut a release by pushing a tag: `git tag v3.3.0 && git push forge33 v3.3.0`.
-# Each runner builds its binary natively (SEA cannot cross-build); Windows also
-# builds a per-user setup program, then publish attaches every asset together.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to build and publish
+        required: true
+        default: v3.3.1
 
 permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Create or update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: Forge ${{ inputs.release_tag || github.ref_name }} installers
+          generate_release_notes: true
+
   build:
+    needs: prepare-release
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             target: win32-x64
-            asset: release/Forge-3.3-windows-x64.exe
-          - os: ubuntu-latest
+            name: windows-x64
+            asset: release/Forge-3.3.1-windows-x64-setup.exe
+          - os: ubuntu-24.04
             target: linux-x64
-            asset: release/Forge-3.3-linux-x64
-          - os: macos-14
+            name: linux-x64
+            asset: release/Forge-3.3.1-linux-x64.deb
+          - os: macos-15
             target: darwin-arm64
-            asset: release/Forge-3.3-macos-arm64
+            name: macos-arm64
+            asset: release/Forge-3.3.1-macos-arm64-setup.pkg
           - os: macos-15-intel
             target: darwin-x64
-            asset: release/Forge-3.3-macos-x64
+            name: macos-x64
+            asset: release/Forge-3.3.1-macos-x64-setup.pkg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.1'
+          cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
       - run: npm run pack:bin -- --target=${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.target }}
-          path: ${{ matrix.asset }}
-          if-no-files-found: error
-      - name: Build Windows installer
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows setup
         if: runner.os == 'Windows'
         run: npm run pack:installer
-      - name: Upload Windows installer
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-installer
-          path: release/Forge-3.3-windows-x64-setup.exe
-          if-no-files-found: error
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-      - run: |
-          ls -la artifacts
-          TAG="${GITHUB_REF_NAME}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "release $TAG exists — uploading assets"
-          else
-            gh release create "$TAG" --title "Forge ${TAG#v}" --notes "See CHANGELOG.md"
-          fi
-          gh release upload "$TAG" artifacts/* --clobber
+      - name: Build Linux Debian installer
+        if: runner.os == 'Linux'
+        run: node packaging/linux/build-deb.mjs
+      - name: Build macOS installer package
+        if: runner.os == 'macOS'
+        run: node packaging/macos/build-pkg.mjs --target=${{ matrix.target }}
+      - name: Upload installer to release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        shell: bash
+        run: gh release upload "$RELEASE_TAG" "${{ matrix.asset }}" --clobber

@@ -44,6 +44,10 @@ export interface HttpRequestOptions {
   /** 'follow' keeps the fetch default; agent web fetches use 'manual' so
       every hop can be re-checked before following it */
   redirect?: 'follow' | 'manual' | 'error';
+  /** how many times a busy (429/5xx) answer is retried. Some providers use
+      429 for a permanently exhausted allowance, where waiting only freezes
+      the UI; pass 0 for those endpoints. */
+  busyRetries?: number;
 }
 
 export interface HttpResponse {
@@ -229,7 +233,9 @@ export async function httpRequest(url: string, options: HttpRequestOptions = {})
   const retries = Math.max(1, connectRetries);
   /* a busy endpoint gets several extra chances; on 503 we keep going
      longer because NVIDIA's free tier can queue for a minute or more. */
-  const busyRetries = 4;
+  const busyRetries = options.busyRetries === undefined
+    ? 4
+    : Math.max(0, Math.trunc(options.busyRetries));
   let lastError: unknown;
   for (let i = 0; i < retries; i++) {
     let attemptIndex = 0;

@@ -38,6 +38,8 @@ export interface AgentTraceEntry {
   id: number;
   label: string;
   detail?: string;
+  /** full shell output, revealed only when the Shell row is opened */
+  output?: string;
   /** file a write touched, for the "+8 -5" stat on its row */
   file?: string;
   added?: number;
@@ -431,13 +433,10 @@ async function run_agent_turn_inner(params: AgentParams, signal: AbortSignal): P
             ? (question, options) => params.hooks.ask_user!(question, options)
             : undefined,
         });
-        safe_trace(
-          'result',
-          call.name,
-          short_result(result),
-          tid,
-          write_stat(call.name, parsed.args, before),
-        );
+        const stat = write_stat(call.name, parsed.args, before);
+        const extra: Partial<AgentTraceEntry> = { ...(stat || {}) };
+        if (call.name === 'run_command') extra.output = String(result);
+        safe_trace('result', call.name, short_result(result), tid, extra);
       }
       used.push(call.name);
       if (!parsed.error) {

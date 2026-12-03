@@ -2,6 +2,86 @@
 
 # Unreleased
 
+## Forge 3.3.1
+
+- Added seven OpenAI-compatible providers: **Requesty, Synthetic, NanoGPT,
+  AIHubMix, 302.ai, LM Studio and Upstage**. Each has its own key name, logo and
+  live model catalogue. Requesty, Synthetic, NanoGPT and AIHubMix publish their
+  model list without a key, so the catalogue is fetched early; the picker still
+  offers models only from providers that have a connected key or login.
+- **Model fetching is more reliable.** `/models` endpoints whose base URL already
+  ends in `/models` no longer get a duplicated path; list, `data`, `models` and
+  nested `result` payloads are all read; embedding, rerank, moderation, image
+  and audio rows are filtered out of the chat picker; and a provider that fails
+  to answer now keeps its last known models instead of emptying the list.
+  Catalogues saved on disk are offered immediately after a restart.
+- Removed the **Freebuff** gateway entirely: its client, browser sign-in,
+  stored credentials, model map, logo and Settings entry are gone. Existing
+  Freebuff key files are ignored.
+- **Disconnecting a gateway now sticks.** Codex, OpenCode Zen, Console and Go
+  keep their login in another app (or share the Zen key), so deleting only
+  Forge's saved file left the card reading "connected". Disconnect now records
+  the reader's choice in `keys/gateways-off.json`, hides the gateway and its
+  models from the picker, and offers **Reconnect** without asking for the
+  credential again. The other app's login is never deleted.
+- Fixed the **OpenCode gateway** on machines where the OpenCode app holds a
+  Console API key (`oc_sk_…`) instead of a Zen key. It now reads that account's
+  live catalogue, calls the inference endpoint rather than Zen, reports the
+  Console plan honestly and skips the paid-model probe. A key pasted in
+  Settings now takes priority over the app login, so **Replace credential**
+  really changes the account. An exhausted free allowance or empty Credits
+  balance is reported with the real fix instead of "Model is unavailable".
+- A request to an exhausted OpenCode allowance no longer freezes the chat at
+  "reading the request": 429 answers from opencode.ai are not retried four
+  times with backoff, and a pinned model that is no longer offered is refused
+  before the call instead of timing out.
+- The **OpenCode gateway is now the app's free tier**: when the desktop app is
+  installed, Forge reads its 10 live free chat models from the local service
+  and runs them through the app's own CLI, so requests work with no API key.
+  Paid models stay where they belong — the Console/Go gateways and the API-key
+  providers. Without the app installed, Forge falls back to a direct Zen key.
+- OpenCode sessions started by the free gateway now get their own OpenCode
+  project rooted in Forge's workspace, or in the session's private sandbox
+  when no project is open — instead of a project in the user's home folder.
+- OpenCode no longer gets a new conversation for every Forge message: the
+  gateway reuses one session per Forge conversation (`-s ses_forge_<id>`),
+  kept archived, so the app's session list stays clean.
+- Added **Sakura Dusk**, a seventh built-in theme: plum night, petal-pink signal
+  and a copper accent. Existing theme ids, saved choices and the six previous
+  palettes are unchanged. Its card now shows the same mini-interface preview as
+  the other themes (the `--tc-*` swatch colours were missing for `sakura`).
+- Replaced the Settings tab icons with a consistent 16 px Lucide-style set and
+  suppressed the webview's native right-click menu.
+- The main action buttons (Settings, gateway cards, skill "Use") now share the
+  New chat button's bordered panel style; the project rows' small "+" and "…"
+  buttons became matching chips.
+- Kept the agent shell internal to chat turns. There is no Terminal button or
+  standalone terminal panel; `run_command` continues to use PowerShell/cmd on
+  Windows and `sh` on macOS/Linux from inside the agent. Shell rows in the
+  agent trace now expand in place to show the command and its output, matching
+  the code and thinking folds.
+- **The app is Forge 3.3.1**, including the window title, sidebar version,
+  settings copy, agent prompt, HTTP user agent, version resources, executable
+  names, installers and release assets. The user-data folder deliberately did
+  not move: Windows still uses `%APPDATA%\Forge`, and Linux/macOS still use
+  `$XDG_CONFIG_HOME/forge` or `~/.config/forge`. No `Forge-3.3.1` folder is
+  created, so existing chats, keys and settings stay put.
+- **Settings was rebuilt as a calmer surface.** The tab strip is flat with one
+  accent mark; groups are lists instead of nested cards; rows, checks, inputs
+  and buttons share a compact rhythm; the header shows the running version;
+  and the footer shows the storage path with its real casing. The separate
+  Parameters tab and its controls (sampling, drafting, network, TLS and vault
+  sealing) were removed.
+- Fixed the macOS build crashing at launch in Node's SEA loader
+  (`BlobDeserializer` SIGSEGV, as in the 3.3.0 crash reports): postject now
+  injects the blob into the `NODE_SEA` Mach-O segment (instead of the default
+  `__POSTJECT` one), after removing the runtime's original signature, and the
+  binary is ad-hoc signed again afterwards. The packer also runs `otool -l`
+  and refuses to ship a macOS binary whose blob did not land in `NODE_SEA`,
+  so this crash cannot be produced again.
+- Fixed project deletion leaving its chats behind as ordinary chats. Deleting a
+  project now deletes the chats it owns (after a confirmation that names the
+  count) and their sandboxes, while the project folder itself stays untouched.
 - Fixed Windows single-file startup by removing `import.meta.url` assumptions
   from the CommonJS bundle and embedding the bundled skills in the executable.
 - Fixed missing provider logos in packaged Windows builds by embedding the SVG

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>FORGE 3.3</title>
+<title>FORGE 3.3.1</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -51,7 +51,7 @@
     <div class="railhead">
       <div class="brand">
         <svg class="glyph" viewBox="0 0 200 200" aria-hidden="true"><use href="#forgeSword"></use></svg>
-        <span class="marks"><b>FORGE</b><span id="brandVersion">3.3</span></span>
+        <span class="marks"><b>FORGE</b><span id="brandVersion">3.3.1</span></span>
       </div>
 
       <button class="newchat" id="newChat" type="button">
@@ -166,7 +166,7 @@
 
     <header class="sheethead">
       <h2 id="setTitle">Settings</h2>
-      <span class="sheetsub" id="setSub">prompt workshop &middot; chat body, prompt mouth</span>
+      <span class="sheetsub" id="setSub">Forge 3.3.1</span>
       <button class="icobtn" id="setClose" type="button" aria-label="Close settings" title="Close">
         <svg width="13" height="13" aria-hidden="true"><use href="#icoCross"></use></svg>
       </button>
@@ -177,7 +177,6 @@
         <button class="tab on" id="tabModels" type="button" role="tab" data-pane="paneModels" aria-selected="true" aria-controls="paneModels">Models</button>
         <button class="tab" id="tabKeys" type="button" role="tab" data-pane="paneKeys" aria-selected="false" aria-controls="paneKeys">API keys</button>
         <button class="tab" id="tabGateways" type="button" role="tab" data-pane="paneGateways" aria-selected="false" aria-controls="paneGateways">Gateways</button>
-        <button class="tab" id="tabParams" type="button" role="tab" data-pane="paneParams" aria-selected="false" aria-controls="paneParams">Parameters</button>
         <button class="tab" id="tabLook" type="button" role="tab" data-pane="paneLook" aria-selected="false" aria-controls="paneLook">Appearance</button>
         <button class="tab" id="tabPrompts" type="button" role="tab" data-pane="panePrompts" aria-selected="false" aria-controls="panePrompts">Prompts</button>
         <button class="tab" id="tabEco" type="button" role="tab" data-pane="paneEco" aria-selected="false" aria-controls="paneEco">Eco</button>
@@ -190,7 +189,7 @@
           <div class="panehead">
             <div>
               <h3>Pinned model</h3>
-              <p class="note">The model pin is stored only in FORGE 3.3.</p>
+              <p class="note">The model pin is stored only in FORGE 3.3.1.</p>
             </div>
             <span class="pinned" id="setPinned">&mdash;</span>
           </div>
@@ -208,9 +207,9 @@
           <div class="panehead">
             <div>
               <h3>Gateways</h3>
-              <p class="note">Things you already pay for, or are already signed into on this
-              machine. There is no key to paste: Forge connects to the subscription itself, so
-              what it can carry depends on the plan behind it.</p>
+              <p class="note">Things you already pay for, are already signed into on this
+              machine, or connect with a provider key. Forge reads the plan or credential
+              where it can, so what a gateway can carry depends on the account behind it.</p>
             </div>
           </div>
 
@@ -218,7 +217,7 @@
             <div class="gthead">
               <span class="gtitle">Connected and not</span>
               <span class="gline" aria-hidden="true"></span>
-              <span class="gnote">the plan is read from the login</span>
+              <span class="gnote">the connection decides what it can carry</span>
             </div>
             <div id="setGatewayList"></div>
           </div>
@@ -246,7 +245,7 @@
           <div class="panehead">
             <div>
               <h3>Provider keys</h3>
-              <p class="note" id="keysNote">Keys are stored only for FORGE 3.3.</p>
+              <p class="note" id="keysNote">Keys are stored only for FORGE 3.3.1.</p>
             </div>
           </div>
           <label class="searchwrap wide keysearch">
@@ -288,132 +287,6 @@
               <button class="pbtn" id="customSave" type="submit">Save provider</button>
             </div>
           </form>
-        </section>
-
-        <section class="pane" id="paneParams" role="tabpanel" aria-labelledby="tabParams">
-          <div class="panehead">
-            <div>
-              <h3>Parameters</h3>
-              <p class="note">Generation, drafting, judging, network, and security. Every field writes straight into the FORGE 3.3 config.</p>
-            </div>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Generation</h4>
-            <p class="note">Sampling for every model call, pinned provider or not.</p>
-            <div class="prow">
-              <label for="setTemp">Temperature</label>
-              <input type="range" id="setTemp" min="0" max="2" step="0.05" value="0.9">
-              <output id="setTempVal">0.90</output>
-            </div>
-            <div class="prow">
-              <label for="setTopP">Top-p</label>
-              <input type="range" id="setTopP" min="0" max="1" step="0.05" value="1">
-              <output id="setTopPVal">1.00</output>
-            </div>
-            <label class="pcheck"><input type="checkbox" id="setHold"><span>Auto-continue long replies</span></label>
-            <label class="pcheck"><input type="checkbox" id="setHoldPrefill"><span>Prefill the held text</span></label>
-            <div class="prow">
-              <label for="setHoldMax">Continuations</label>
-              <input type="number" id="setHoldMax" min="1" max="4" step="1" value="4">
-            </div>
-            <div class="prow">
-              <label for="setFallback">Fallback model</label>
-              <input type="text" id="setFallback" class="wide" placeholder="model id" autocomplete="off">
-            </div>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Drafting</h4>
-            <div class="prow">
-              <label for="setStyle">Style</label>
-              <select id="setStyle" class="ctl"></select>
-            </div>
-            <div class="prow">
-              <label for="setTarget">Target</label>
-              <input type="text" id="setTarget" class="wide" placeholder="general" autocomplete="off">
-            </div>
-            <label class="pcheck"><input type="checkbox" id="setRecordTests"><span>Record test turns</span></label>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Anvil judge</h4>
-            <div class="prow">
-              <label for="setJudgeBackend">Judge provider</label>
-              <select id="setJudgeBackend" class="ctl"></select>
-            </div>
-            <div class="prow">
-              <label for="setJudgeModel">Judge model</label>
-              <input type="text" id="setJudgeModel" class="wide" autocomplete="off">
-            </div>
-            <label class="pcheck"><input type="checkbox" id="setAnvilAuto"><span>Auto-improve drafts</span></label>
-            <div class="prow">
-              <label for="setProbes">Probes per cycle</label>
-              <input type="number" id="setProbes" min="2" max="6" step="1" value="4">
-            </div>
-            <div class="prow">
-              <label for="setVersions">Max versions</label>
-              <input type="number" id="setVersions" min="1" max="3" step="1" value="3">
-            </div>
-            <div class="prow">
-              <label for="setThreshold">Star threshold</label>
-              <input type="number" id="setThreshold" min="1" max="6" step="1" value="6">
-            </div>
-          </div>
-
-          <div class="paramgroup">
-            <h4 class="paramtitle">Network</h4>
-            <div class="prow">
-              <label for="setReqTimeout">Request timeout (s)</label>
-              <input type="number" id="setReqTimeout" min="10" max="600" step="1" value="180">
-            </div>
-            <div class="prow">
-              <label for="setRetries">Connect retries</label>
-              <input type="number" id="setRetries" min="1" max="8" step="1" value="4">
-            </div>
-            <p class="note">Provider traffic is HTTPS only; plain HTTP is refused, even for the loopback bridge.</p>
-          </div>
-
-          <div class="paramgroup" id="securityGroup">
-            <h4 class="paramtitle">Security</h4>
-            <label class="pcheck" title="Certificate checks stay on for Codex token refresh no matter what.">
-              <input type="checkbox" id="setTlsStrict" aria-describedby="strictWarn">
-              <span>Strict TLS &mdash; never skip certificate checks</span>
-            </label>
-            <p class="note" id="strictWarn">Recommended. Overrides the skip below, so no request in Forge can turn verification off.</p>
-            <label class="pcheck" title="Disables certificate checks only for requests from this app that opt in. Other HTTPS calls (including Codex token refresh) keep verification on.">
-              <input type="checkbox" id="setInsecure" aria-describedby="tlsWarn">
-              <span>Skip TLS verification</span>
-            </label>
-            <p class="note" id="tlsWarn">Certificates will not be checked for provider API calls. A network attacker can intercept traffic. Confirm when enabling.</p>
-          </div>
-
-          <div class="paramgroup" id="vaultSealGroup">
-            <h4 class="paramtitle">Vault</h4>
-            <p class="note" id="vaultSealNote">Seal the prompt profile with a passphrase. PBKDF2 does not make a short passphrase safe.</p>
-            <div class="prow">
-              <label for="sealPass">New passphrase</label>
-              <div class="passwrap">
-                <input id="sealPass" type="password" autocomplete="new-password" aria-describedby="sealStrengthLabel">
-                <button type="button" class="passtoggle" id="sealPassToggle" aria-pressed="false" aria-label="Show passphrase">Show</button>
-              </div>
-            </div>
-            <div class="strength" id="sealStrength" hidden>
-              <div class="strengthbar" aria-hidden="true"><span id="sealStrengthFill"></span></div>
-              <span id="sealStrengthLabel">very weak</span>
-            </div>
-            <div class="prow">
-              <label for="sealPass2">Confirm</label>
-              <div class="passwrap">
-                <input id="sealPass2" type="password" autocomplete="new-password">
-                <button type="button" class="passtoggle" id="sealPass2Toggle" aria-pressed="false" aria-label="Show confirmation">Show</button>
-              </div>
-            </div>
-            <div class="cardrow tight">
-              <button type="button" id="sealVaultBtn">Seal vault</button>
-              <span class="err" id="sealErr"></span>
-            </div>
-          </div>
         </section>
 
         <section class="pane" id="paneLook" role="tabpanel" aria-labelledby="tabLook">
@@ -519,7 +392,7 @@
             <h4 class="paramtitle">People</h4>
             <div class="creditrow"><span class="creditrole">Original creator</span><span class="creditname">twaai</span></div>
             <div class="creditrow"><span class="creditrole">Development</span><span class="creditname">JusDeFruis</span></div>
-            <div class="creditrow"><span class="creditrole">Version</span><span class="creditname" id="appVersion">Forge 3.3</span></div>
+            <div class="creditrow"><span class="creditrole">Version</span><span class="creditname" id="appVersion">Forge 3.3.1</span></div>
           </div>
 
           <div class="paramgroup">
@@ -582,7 +455,7 @@
     </div>
 
     <footer class="sheetfoot">
-      <span id="setFootLeft">storage &middot; <b id="setDrawer">Forge</b></span>
+      <span id="setFootLeft">Storage &middot; <b id="setDrawer">Forge</b></span>
     </footer>
   </div>
 </div>
@@ -591,7 +464,7 @@
   <div class="card">
     <svg class="glyph" viewBox="0 0 200 200" aria-hidden="true"><use href="#forgeSword"></use></svg>
     <h2>Unlock the vault</h2>
-    <p>Unlock the sealed FORGE 3.3 profile and encrypted chat drawer.</p>
+    <p>Unlock the sealed FORGE 3.3.1 profile and encrypted chat drawer.</p>
     <div class="passwrap">
       <input id="pass" type="password" placeholder="Passphrase" autocomplete="current-password">
       <button type="button" class="passtoggle" id="passToggle" aria-pressed="false" aria-label="Show passphrase">Show</button>
@@ -604,35 +477,53 @@
 </div>
 
 <div class="modal" id="projectModal" hidden>
-  <div class="card pickcard">
-    <div class="cardhead">
-      <h2>Create Project</h2>
+  <div class="card pickcard projectcard" role="dialog" aria-modal="true" aria-labelledby="projectTitle">
+    <div class="cardhead projecthead">
+      <span class="projectbadge" aria-hidden="true">
+        <svg width="18" height="18" aria-hidden="true"><use href="#icoFolder"></use></svg>
+      </span>
+      <div class="projectheadtext">
+        <h2 id="projectTitle">Create Project</h2>
+        <p class="projectsub">Name it, then choose the folder it works in.</p>
+      </div>
       <button type="button" class="modalx" id="projectClose" aria-label="Close"><svg width="12" height="12" aria-hidden="true"><use href="#icoCross"></use></svg></button>
     </div>
 
-    <label class="pname">
+    <label class="plabel" for="projectName">Project name <span class="plabelopt">optional</span></label>
+    <div class="pname">
       <svg width="14" height="14" aria-hidden="true"><use href="#icoFolder"></use></svg>
-      <input id="projectName" type="text" placeholder="Project name" autocomplete="off" spellcheck="false">
-    </label>
-
-    <div class="plabel">Project Folder</div>
-    <div class="pdrop" id="folderDrop">
-      <div class="cardrow">
-        <input id="folderPath" type="text" placeholder="Folder path" autocomplete="off" spellcheck="false">
-        <button type="button" id="folderBrowse" class="btn">Browse</button>
-      </div>
-      <div class="pchip" id="folderChip" hidden>
-        <svg width="13" height="13" aria-hidden="true"><use href="#icoFolder"></use></svg>
-        <span id="folderChipName"></span>
-        <button type="button" class="chipx" id="folderChipX" aria-label="Remove folder"><svg width="11" height="11" aria-hidden="true"><use href="#icoCross"></use></svg></button>
-      </div>
+      <input id="projectName" type="text" placeholder="e.g. Landing page redesign" autocomplete="off" spellcheck="false">
     </div>
 
-    <p class="err" id="workspaceErr"></p>
+    <label class="plabel" for="folderPath">Project folder <span class="plabelreq">required</span></label>
+    <div class="pfolder">
+      <div class="pfolderfield">
+        <svg width="14" height="14" aria-hidden="true"><use href="#icoFolder"></use></svg>
+        <input id="folderPath" type="text" placeholder="Pick a folder on this PC" autocomplete="off" spellcheck="false">
+        <span class="pfolderstate" id="folderState">Not selected</span>
+      </div>
+      <button type="button" id="folderBrowse" class="browsebtn">
+        <svg width="13" height="13" aria-hidden="true"><use href="#icoFolder"></use></svg>
+        <span>Browse&hellip;</span>
+      </button>
+    </div>
+    <p class="phelp">Forge reads and writes inside this folder. It never moves your files.</p>
 
-    <div class="cardrow end">
+    <div class="pchip pchipfolder" id="folderChip" hidden>
+      <span class="pchipico" aria-hidden="true">&#10003;</span>
+      <span class="pchipmeta">
+        <span class="pchipname" id="folderChipName"></span>
+        <span class="pchippath" id="folderChipPath"></span>
+      </span>
+      <button type="button" class="chipx" id="folderChipX" aria-label="Remove folder"><svg width="11" height="11" aria-hidden="true"><use href="#icoCross"></use></svg></button>
+    </div>
+
+    <p class="perror" id="workspaceErr" role="alert" hidden></p>
+
+    <div class="cardfoot">
+      <span class="foothint">Access stays in this folder</span>
       <button type="button" class="linkbtn" id="projectCancel">Cancel</button>
-      <button type="button" id="projectCreate" disabled>Create Project</button>
+      <button type="button" class="primarybtn" id="projectCreate" disabled>Create project</button>
     </div>
   </div>
 </div>
@@ -653,7 +544,7 @@
 
     <div class="cardrow end">
       <button type="button" class="linkbtn" id="folderPickerCancel">Cancel</button>
-      <button type="button" class="btn accent" id="folderPickerSelect" disabled>Select Folder</button>
+      <button type="button" class="primarybtn" id="folderPickerSelect" disabled>Select Folder</button>
     </div>
   </div>
 </div>

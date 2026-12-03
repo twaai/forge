@@ -87,7 +87,7 @@ const BRIDGE_METHODS = new Set([
   'model_choices', 'probe_opencode', 'pin_model', 'backend_catalog', 'update_config',
   'save_key', 'delete_key', 'connect_gateway', 'disconnect_gateway',
   'minimize', 'toggle_maximize', 'close', 'drag_by',
-    'browse_workspace', 'fetch_live_models', 'list_skills', 'skill_catalogue', 'delete_skill',
+    'browse_workspace', 'pick_folder_native', 'pick_file_native', 'fetch_live_models', 'list_skills', 'skill_catalogue', 'delete_skill',
   'check_for_updates', 'install_update',
 ]);
 

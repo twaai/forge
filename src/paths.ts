@@ -26,7 +26,7 @@ export function default_data_dir(version = DATA_VERSION): string {
   return path.join(os.homedir(), '.config', current ? 'forge' : `forge-${version}`);
 }
 
-/** the folders a 3.3 install inherits from, newest first: the 3.2 data
+/** the folders a 3.3.1 install inherits from, newest first: the 3.2 data
     directory, then the 3.1 one, then the original ~/.forge-3 */
 function legacy_dirs(): string[] {
   const out: string[] = [];
@@ -66,7 +66,7 @@ function migrate_legacy_dir(target: string): void {
 }
 
 /** copy an older install's data (config, keys, chats, history, sandboxes)
-    into the current folder the first time 3.3 runs — never overwriting a
+    into the current folder the first time 3.3.1 runs — never overwriting a
     live install, never deleting the old folder.
 
     Every legacy folder is merged, not just the first one: `cpSync` is called

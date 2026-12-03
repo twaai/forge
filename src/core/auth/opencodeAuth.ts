@@ -25,6 +25,20 @@ import { forge_dir } from '../../paths';
 
 export const ZEN_BASE_URL = 'https://opencode.ai/zen/v1';
 
+/** The OpenCode app can hold a Console API key (`oc_sk_…`) instead of a Zen
+    key. That key speaks to the inference API, not Zen: sending it to
+    `/zen/v1/chat/completions` answers "Model is unavailable" even for live
+    models, which made the gateway look dead on machines signed in that way. */
+export const CONSOLE_BASE_URL = 'https://opencode.ai/inference/openai/v1';
+export const CONSOLE_MODELS_URL = 'https://opencode.ai/inference/v1/models';
+
+/** what kind of credential the OpenCode app holds, if any */
+export function key_kind(): 'console' | 'zen' | '' {
+  const key = api_key();
+  if (!key) return '';
+  return /^oc_sk_/i.test(key) ? 'console' : 'zen';
+}
+
 /** the naming convention the provider itself uses for its free tier */
 export function is_free_model(id: string): boolean {
   return /-free$/.test(String(id ?? '').trim());
@@ -105,15 +119,17 @@ function read_service_stored(service: string): string {
   return '';
 }
 
-/** what the app already has on this machine, then what the reader pasted */
+/** an explicitly pasted key wins: "Replace credential" has to be able to
+    change the account, and the app's own login is the fallback. A machine with
+    a stale or creditless app login would otherwise be stuck with it forever. */
 export function api_key(): string {
+  const pasted = read_stored();
+  if (pasted) return pasted;
   try {
-    const from_app = key_in(read_auth());
-    if (from_app) return from_app;
+    return String(key_in(read_auth()) ?? '').trim();
   } catch {
-    /* fall through to the pasted one */
+    return '';
   }
-  return read_stored();
 }
 
 /** Console and Go use separate plans and catalogues, but accept the same
@@ -187,12 +203,8 @@ export function clear_gateway_credential(service: string): void {
   try { fs.rmSync(service_stored_path(service), { force: true }); } catch { /* already disconnected */ }
 }
 
-export async function catalog_console(service: 'opencode-console' | 'opencode-go'): Promise<string[]> {
-  const key = api_key_for(service);
+async function fetch_inference_models(endpoint: string, key: string): Promise<string[]> {
   if (!key) return [];
-  const endpoint = service === 'opencode-go'
-    ? 'https://opencode.ai/inference/go/v1/models'
-    : 'https://opencode.ai/inference/v1/models';
   try {
     const response = await fetch(endpoint, {
       headers: { accept: 'application/json', authorization: `Bearer ${key}` },
@@ -204,11 +216,27 @@ export async function catalog_console(service: 'opencode-console' | 'opencode-go
     const result: string[] = [];
     for (const item of rows as unknown[]) {
       const id = String((item as Record<string, any>)?.id ?? '').trim();
-      const free_chat_only = service === 'opencode-console' && /-free$/i.test(id);
-      if (id && !free_chat_only && !result.includes(id)) result.push(id);
+      if (id && !result.includes(id)) result.push(id);
     }
     return result;
   } catch { return []; }
+}
+
+export async function catalog_console(service: 'opencode-console' | 'opencode-go'): Promise<string[]> {
+  const key = api_key_for(service);
+  const endpoint = service === 'opencode-go'
+    ? 'https://opencode.ai/inference/go/v1/models'
+    : CONSOLE_MODELS_URL;
+  const models = await fetch_inference_models(endpoint, key);
+  /* Console excludes the `-free` ids: those are spent on the app's own free
+     allowance, not on Console credits. */
+  return service === 'opencode-console' ? models.filter((id) => !is_free_model(id)) : models;
+}
+
+/** Every model this account may ask the inference API about, free ones
+    included. Used when the OpenCode app itself holds a Console key. */
+export async function catalog_account(): Promise<string[]> {
+  return fetch_inference_models(CONSOLE_MODELS_URL, api_key());
 }
 
 export function clear_stored(): void {

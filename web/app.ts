@@ -1,8 +1,12 @@
-/* FORGE 3.3 — the chat skin over the Forge room. */
+/* FORGE 3.3.1 — the chat skin over the Forge room. */
 
 import { playSound, setSoundEnabled, soundEnabled } from './sounds';
-import { passphraseTooWeak, scorePassphrase } from '../src/core/passphrase';
+import { compress_message, estimate_tokens, normalize_eco_mode } from '../src/core/eco';
 import { DEFAULT_THEME, THEMES } from '../src/core/themes';
+
+/* The desktop webview's native menu (Back, Reload, Save as, Print …) is not
+   part of Forge and has no useful action here. Suppress it everywhere. */
+document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 const ICONS = {
   plus:
@@ -63,7 +67,13 @@ interface PyWebViewAPI {
     project?: ProjectItem;
     state?: StateData;
   }>;
-  remove_project: (project_id: string) => Promise<{ ok: boolean; error?: string; state?: StateData }>;
+  remove_project: (project_id: string) => Promise<{
+    ok: boolean;
+    error?: string;
+    state?: StateData;
+    deleted?: number;
+    id?: string;
+  }>;
   approve_tool: (request_id: string, decision: 'once' | 'always' | 'deny') => Promise<{
     ok: boolean;
     error?: string;
@@ -133,7 +143,22 @@ interface PyWebViewAPI {
     extra_args: string;
     llama_cpp_bin?: string;
   }) => Promise<{ ok: boolean; error?: string; output?: string }>;
-  pick_folder_native: () => Promise<{ ok: boolean; error?: string; path?: string }>;
+  pick_folder_native: (initialPath?: string) => Promise<{
+    ok: boolean;
+    cancelled?: boolean;
+    unsupported?: boolean;
+    native_failed?: boolean;
+    error?: string;
+    path?: string;
+  }>;
+  pick_file_native: (initialPath?: string) => Promise<{
+    ok: boolean;
+    cancelled?: boolean;
+    unsupported?: boolean;
+    native_failed?: boolean;
+    error?: string;
+    path?: string;
+  }>;
 }
 
 interface BootstrapData {
@@ -142,6 +167,7 @@ interface BootstrapData {
   sessions: SessionItem[];
   state: StateData;
   drawer: string;
+  session?: SessionPayload;
   room: { turns: Turn[] };
   version?: string;
   label?: string;
@@ -302,6 +328,7 @@ interface EventPayload {
   id?: string | number;
   kind?: string;
   detail?: string;
+  output?: string;
   file?: string;
   added?: number;
   removed?: number;
@@ -347,11 +374,8 @@ interface EventPayload {
   /* why this turn ended up on a different thinking level than asked for */
   let effortNote: string = '';
 
-  /* Rough local token estimate for the composer; actual Eco savings are
-     reported by the engine after it compresses the message. */
-  function estimate_tokens(text: string): number {
-    return Math.max(1, Math.ceil((text || '').length / 4));
-  }
+  /* Rough local token estimate for the composer; the same compressor the
+     engine uses lets the composer preview Eco before a turn is sent. */
 
   function esc(value: any): string {
     return String(value)
@@ -362,7 +386,8 @@ interface EventPayload {
       .replace(/'/g, '\'');
   }
 
-  let ecoToggleOn = false;
+  /* null follows the configured Eco level; true/false is a per-message choice. */
+  let ecoChoice: boolean | null = null;
 
   /* live model fetching — asks every keyed provider for its own /models list.
      Gateways are skipped (their catalogue comes from their login). Runs after
@@ -1185,30 +1210,56 @@ async function fetchLiveModels(force = false): Promise<void> {
   }): HTMLElement | null => {
     if (!pending) return null;
     const name = String(entry.label || 'tool');
+    const is_shell = name === 'run_command';
     const row = document.createElement('div');
-    row.className = 'segtool';
+    row.className = is_shell ? 'segtool shelltool' : 'segtool';
     if (entry.id != null) row.dataset.tid = String(entry.id);
+    let head: HTMLElement = row;
+    if (is_shell) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'segtool-head';
+      button.setAttribute('aria-expanded', 'false');
+      row.appendChild(button);
+      head = button;
+    }
     const verb = document.createElement('span');
     verb.className = 'segtool-verb';
     const file = String(entry.file || '').trim();
     verb.textContent = TOOL_VERBS[name] || name;
-    row.appendChild(verb);
+    head.appendChild(verb);
     if (file) {
       const target = document.createElement('span');
       target.className = 'segtool-file';
       target.textContent = file;
       target.title = file;
-      row.appendChild(target);
+      head.appendChild(target);
     } else {
       const hint = document.createElement('span');
       hint.className = 'segtool-hint';
       hint.textContent = String(entry.detail || '').split('\n')[0].slice(0, 90);
       hint.title = String(entry.detail || '');
-      row.appendChild(hint);
+      head.appendChild(hint);
     }
     const stat = document.createElement('span');
     stat.className = 'segtool-stat';
-    row.appendChild(stat);
+    head.appendChild(stat);
+    if (is_shell) {
+      const chev = document.createElement('span');
+      chev.className = 'segtool-chev';
+      chev.setAttribute('aria-hidden', 'true');
+      chev.textContent = '›';
+      head.appendChild(chev);
+      const out = document.createElement('pre');
+      out.className = 'segtool-out';
+      out.textContent = 'running…';
+      row.appendChild(out);
+      head.addEventListener('click', () => {
+        const open = !row.classList.contains('open');
+        row.classList.toggle('open', open);
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
     pending.body.appendChild(row);
     segment_nodes += 1;
     toBottom(false);
@@ -1775,14 +1826,17 @@ async function fetchLiveModels(force = false): Promise<void> {
     if (!api) return;
     api.remove_project(project_id).then((result: any) => {
       if (!result || !result.ok) {
-        toast((result && result.error) || 'could not remove the project');
+        toast((result && result.error) || 'could not delete the project');
         refreshSessions();
         return;
       }
-      toast('project removed · its chats are kept');
-      refreshSessions();
+      const deleted = Math.max(0, Number(result.deleted) || 0);
+      toast(deleted
+        ? `project deleted · ${deleted} chat${deleted === 1 ? '' : 's'} deleted`
+        : 'project deleted');
+      refreshSessions(result.id || undefined);
     }, () => {
-      toast('could not remove the project');
+      toast('could not delete the project');
     });
   };
 
@@ -1814,13 +1868,16 @@ async function fetchLiveModels(force = false): Promise<void> {
     separator.className = 'sep';
     menu.appendChild(separator);
 
-    menu.appendChild(menuOption('Remove project', 'danger', () => {
+    menu.appendChild(menuOption('Delete project', 'danger', () => {
+      const owned = sessions.filter((item: SessionItem) => item.project_id === project.id).length;
       menu.innerHTML = '';
       const note = document.createElement('div');
       note.className = 'confirm';
-      note.textContent = 'chats are kept';
+      note.textContent = owned
+        ? `${owned} chat${owned === 1 ? '' : 's'} will be deleted · no undo`
+        : 'the folder stays on this PC';
       menu.appendChild(note);
-      menu.appendChild(menuOption('Remove it', 'danger', () => {
+      menu.appendChild(menuOption('Yes, delete it', 'danger', () => {
         closeMenu();
         removeProject(project.id);
       }));
@@ -2131,6 +2188,15 @@ async function fetchLiveModels(force = false): Promise<void> {
     });
   };
 
+  const bootTurns = (data: BootstrapData): Turn[] => {
+    /* `session` is the open conversation; `room` only holds Forge prompt
+       work. Prefer the conversation so a relaunch restores plain and project
+       chats instead of showing an empty thread. */
+    const fromSession = sessionTurns(data.session);
+    if (fromSession.length) return fromSession;
+    return (data.room && data.room.turns) || [];
+  };
+
   const loadSession = (id: string) => {
     if (id === activeId) return;
     if (!canChangeSession()) return;
@@ -2184,9 +2250,10 @@ async function fetchLiveModels(force = false): Promise<void> {
   const paintVersion = (version?: string | null): void => {
     const label = String(version || '').trim();
     if (!label) return;
-    const short = label.split('.').slice(0, 2).join('.');
-    $el('brandVersion').textContent = short;
+    $el('brandVersion').textContent = label;
     $el('appVersion').textContent = `Forge ${label}`;
+    const sub = document.getElementById('setSub');
+    if (sub) sub.textContent = `Forge ${label}`;
   };
 
   const paintDrawer = (path: string | null) => {
@@ -2231,8 +2298,6 @@ async function fetchLiveModels(force = false): Promise<void> {
     if (locked) setTimeout(() => { ($el('pass') as HTMLInputElement).focus(); }, 30);
 
     paintThinkButton();
-
-    $el('vaultSealGroup').hidden = Boolean(state.vault_available);
 
     applyTheme(state.theme || DEFAULT_THEME);
     paintThemeGrid();
@@ -2512,8 +2577,8 @@ async function fetchLiveModels(force = false): Promise<void> {
   let keyEditorFor: string = '';
 
   const KEY_SOURCE: { [key: string]: [string, string] } = {
-    stored: ['set', 'stored by FORGE 3.3'],
-    external: ['external', 'supplied outside FORGE 3.3'],
+    stored: ['set', 'stored by FORGE 3.3.1'],
+    external: ['external', 'supplied outside FORGE 3.3.1'],
     env: ['env', 'supplied by an environment variable'],
     missing: ['missing', 'no key yet']
   };
@@ -2556,6 +2621,7 @@ async function fetchLiveModels(force = false): Promise<void> {
     selected: string[];
     blurb: string;
     blocked: string;
+    paused?: boolean;
   }
 
   const gatewayList = (): GatewayItem[] => {
@@ -2597,7 +2663,7 @@ async function fetchLiveModels(force = false): Promise<void> {
       top.appendChild(name);
       const live = document.createElement('span');
       live.className = 'gstate ' + (item.connected ? 'on' : 'off');
-      live.textContent = item.connected ? 'connected' : 'not connected';
+      live.textContent = item.connected ? 'connected' : item.paused ? 'disconnected' : 'not connected';
       top.appendChild(live);
       card.appendChild(top);
 
@@ -2607,8 +2673,10 @@ async function fetchLiveModels(force = false): Promise<void> {
         plan.textContent = 'plan: ' + item.plan + (item.renews ? ' · renews ' + item.renews.slice(0, 10) : '');
       } else if (item.connected) {
         plan.textContent = 'connected, but the plan could not be read from the login';
+      } else if (item.paused) {
+        plan.textContent = 'disconnected · its credential is still on this machine';
       } else {
-        plan.textContent = 'no login found';
+        plan.textContent = item.mode ? 'not connected yet' : 'no login found';
       }
       card.appendChild(plan);
 
@@ -2648,8 +2716,31 @@ async function fetchLiveModels(force = false): Promise<void> {
       const link = document.createElement('button');
       link.type = 'button';
       link.className = 'pbtn';
-      link.textContent = item.connected ? 'Replace credential' : 'Connect manually';
-      link.addEventListener('click', () => openGatewayForm(item.id));
+      link.textContent = item.connected ? 'Replace credential' : item.paused ? 'Reconnect' : 'Connect manually';
+      link.addEventListener('click', () => {
+        /* a gateway whose login still exists only needs its Forge-side switch
+           turned back on — asking for the credential again would be busywork */
+        if (!item.paused) {
+          openGatewayForm(item.id);
+          return;
+        }
+        const api = bridge();
+        if (!api) return;
+        link.disabled = true;
+        api.connect_gateway(item.id, '').then((result: any) => {
+          link.disabled = false;
+          if (result && result.ok === false) {
+            toast(String(result.error || 'the gateway stayed disconnected'));
+            return;
+          }
+          applyState((result && result.state) ?? null);
+          refreshModelList();
+          toast(`${item.label} reconnected`);
+        }).catch(() => {
+          link.disabled = false;
+          toast('the gateway stayed disconnected');
+        });
+      });
       acts.appendChild(link);
       if (item.connected) {
         const drop = document.createElement('button');
@@ -2693,11 +2784,10 @@ async function fetchLiveModels(force = false): Promise<void> {
     : id === 'opencode-go'
       ? 'Paste a personal OpenCode Console API key from a workspace subscribed to Go or Go Plus. FORGE loads the Go model catalogue from OpenCode and keeps the key in its local private keys folder.'
       : id === 'opencode'
-        ? 'Paste the Zen key from the OpenCode app, or its whole auth.json — or a Zen console ' +
-      'key of your own, which additionally unlocks the paid catalogue when it carries ' +
-      'billing. Checked before anything is written, kept owner-only in the keys folder, ' +
-      'and never in the config. The app already installed here is preferred. Only models ' +
-      'your account may actually use are listed, read live so nothing goes stale.'
+        ? 'When the OpenCode desktop app is installed, this gateway runs its ' +
+      'free models through the app itself — no key to paste. Paid models belong ' +
+      'in the Console/Go gateways or any provider where you add an API key. ' +
+      'Without the app, paste a Zen key (or its auth.json) and Forge calls Zen directly.'
       : 'Paste the auth.json that `codex login` wrote on the machine that has the ' +
       'subscription. It is checked before anything is written, kept owner-only in the ' +
       'keys folder, and never in the config. On this machine the existing login is ' +
@@ -2907,6 +2997,9 @@ try {
     novita: 'novita.svg', modelscope: 'modelscope.svg', vultr: 'vultr.svg',
     opinference: 'opinference.svg', infercom: 'infercom.png', arena: 'arena.svg',
     codex: 'codex.svg',
+    requesty: 'requesty.svg', synthetic: 'synthetic.svg', nanogpt: 'nanogpt.svg',
+    aihubmix: 'aihubmix.svg', ai302: 'ai302.svg', lmstudio: 'lmstudio.svg',
+    upstage: 'upstage.svg',
   };
 
   const providerIcon = (backend: string, chosenIcon?: string): HTMLElement => {
@@ -2982,14 +3075,14 @@ try {
       remove.title = item.source === 'env'
         ? 'set by ' + (item.detail || 'an environment variable') + ' — clear it there'
         : item.source === 'external'
-          ? 'stored outside the FORGE 3.3 keys folder — remove that file by hand'
+          ? 'stored outside the FORGE 3.3.1 keys folder — remove that file by hand'
           : 'nothing stored to remove';
     }
     remove.addEventListener('click', () => {
       if (remove.disabled) return;
       if (!window.confirm(
         'Remove the stored ' + item.backend + ' key?\n\n' +
-        'This removes it from FORGE 3.3.'
+        'This removes it from FORGE 3.3.1.'
       )) return;
       const api = bridge();
       if (!api) return;
@@ -3113,8 +3206,8 @@ try {
 
     const folder = backends[0] && backends[0].keys_dir;
     $el('keysNote').textContent = folder
-      ? 'Stored only for FORGE 3.3 in ' + folder
-      : 'Stored only for FORGE 3.3.';
+      ? 'Stored only for FORGE 3.3.1 in ' + folder
+      : 'Stored only for FORGE 3.3.1.';
   };
 
   ($el('setKeySearch') as HTMLInputElement | null)?.addEventListener('input', paintSettingsKeys);
@@ -3447,30 +3540,7 @@ try {
       el.value = String(value ?? '');
     };
 
-    num('setTemp', state.temp, 0.9);
-    ($el('setTempVal') as HTMLOutputElement).textContent = Number(state.temp ?? 0.9).toFixed(2);
-    num('setTopP', state.top_p, 1);
-    ($el('setTopPVal') as HTMLOutputElement).textContent = Number(state.top_p ?? 1).toFixed(2);
-    num('setHoldMax', state.hold_max, 4);
-    num('setReqTimeout', state.request_timeout, 180);
-    num('setRetries', state.connect_retries, 4);
-    num('setProbes', state.anvil_probe_count, 4);
-    num('setVersions', state.anvil_max_versions, 3);
-    num('setThreshold', state.anvil_threshold, 6);
-    bool('setHold', state.hold, true);
-    bool('setHoldPrefill', state.hold_prefill, true);
-    bool('setInsecure', state.insecure, false);
-    bool('setTlsStrict', state.tls_strict, false);
-    const strict = Boolean(state.tls_strict);
-    const insecure = $el('setInsecure') as HTMLInputElement;
-    insecure.disabled = strict;
-    if (insecure.parentElement) insecure.parentElement.classList.toggle('muted', strict);
-    bool('setRecordTests', state.record_tests, false);
-    bool('setAnvilAuto', state.anvil_auto_improve, true);
     bool('setAutoCompact', state.auto_compact, true);
-    text('setFallback', state.chat_fallback);
-    text('setTarget', state.target);
-    text('setJudgeModel', state.judge_model);
 
     /* experimental */
     text('expModelPath', state.exp_model_path);
@@ -3482,15 +3552,6 @@ try {
     text('expExtraArgs', state.exp_extra_args);
     bool('expDebugMode', state.exp_debug_mode, false);
     bool('expEnableWasm', state.exp_enable_wasm, false);
-
-    const style_names = state.style_names && state.style_names.length
-      ? state.style_names
-      : ['auto', 'interface', 'roleplay', 'persona', 'operator', 'relational', 'minimal'];
-    fillSelect('setStyle', style_names, state.style || 'auto');
-    const judge_backends = state.keys && Object.keys(state.keys).length
-      ? Object.keys(state.keys)
-      : backends.map((item: BackendItem) => item.backend);
-    fillSelect('setJudgeBackend', judge_backends, state.judge_backend || 'gemini');
   };
 
   let themeSwap = 0;
@@ -3519,7 +3580,7 @@ try {
         card.setAttribute('data-theme-id', theme.id);
         card.setAttribute('aria-checked', 'false');
         const swatch = document.createElement('span');
-        swatch.className = 'swatch';
+        swatch.className = 'themepreview';
         swatch.setAttribute('aria-hidden', 'true');
         for (let i = 0; i < 3; i++) swatch.appendChild(document.createElement('i'));
         const name = document.createElement('span');
@@ -3586,12 +3647,79 @@ try {
     standard: 'Standard: filler words and hedges go too — roughly a fifth fewer tokens.',
     ultra: 'Ultra: telegraphic. Articles and soft openers are cut — biggest savings, bluntest text.',
   };
+  const ECO_LABELS: Record<string, string> = {
+    off: 'Off', light: 'Light', standard: 'Standard', ultra: 'Ultra',
+  };
+
+  const configuredEcoMode = (): string => normalize_eco_mode(state && state.eco_mode);
+  const messageEcoMode = (): string => {
+    const configured = configuredEcoMode();
+    const on = ecoChoice === null ? configured !== 'off' : ecoChoice;
+    if (!on) return 'off';
+    return configured !== 'off' ? configured : 'standard';
+  };
+
+  const paintEcoControl = (mode: string) => {
+    const value = document.getElementById('ecoSelectValue');
+    if (value) value.textContent = ECO_LABELS[mode] || 'Off';
+    document.querySelectorAll<HTMLElement>('#ecoSelectMenu [data-eco-value]').forEach((option) => {
+      option.setAttribute('aria-selected', option.getAttribute('data-eco-value') === mode ? 'true' : 'false');
+    });
+  };
+
+  const paintEcoLevels = (mode: string) => {
+    document.querySelectorAll<HTMLElement>('[data-eco-level]').forEach((tile) => {
+      const on = tile.getAttribute('data-eco-level') === mode;
+      tile.classList.toggle('on', on);
+      tile.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  };
+
+  const paintEcoChrome = (mode: string) => {
+    paintEcoControl(mode);
+    paintEcoLevels(mode);
+    const hint = document.getElementById('ecoHint');
+    if (hint) hint.textContent = ECO_HINTS[mode] || ECO_HINTS['off'];
+    const badge = document.getElementById('ecoBadge');
+    if (badge) {
+      badge.textContent = mode === 'off' ? 'Off' : mode.charAt(0).toUpperCase() + mode.slice(1);
+      badge.classList.toggle('on', mode !== 'off');
+    }
+  };
+
+  const ecoSelectBtn = document.getElementById('ecoSelectBtn') as HTMLButtonElement | null;
+  const ecoSelectMenu = document.getElementById('ecoSelectMenu') as HTMLElement | null;
+  const closeEcoMenu = (focusButton = false) => {
+    if (!ecoSelectMenu) return;
+    ecoSelectMenu.hidden = true;
+    ecoSelectBtn?.setAttribute('aria-expanded', 'false');
+    if (focusButton) ecoSelectBtn?.focus();
+  };
+  const openEcoMenu = () => {
+    if (!ecoSelectMenu) return;
+    ecoSelectMenu.hidden = false;
+    ecoSelectBtn?.setAttribute('aria-expanded', 'true');
+    const selected = ecoSelectMenu.querySelector<HTMLElement>('[aria-selected="true"]')
+      || ecoSelectMenu.querySelector<HTMLElement>('[data-eco-value]');
+    selected?.focus();
+  };
+  const chooseEcoMode = (value: string, focusSelect = true) => {
+    const select = document.getElementById('setEcoMode') as HTMLSelectElement | null;
+    if (select) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    paintEcoChrome(value);
+    closeEcoMenu(focusSelect);
+    updateTokenBar();
+  };
 
   const paintEco = () => {
     if (!state) return;
-    const mode = typeof state.eco_mode === 'string' && (state.eco_mode as string) ? state.eco_mode : 'off';
+    const mode = configuredEcoMode();
     fillSelect('setEcoMode', ['off', 'light', 'standard', 'ultra'], mode);
-    ($el('ecoHint') as HTMLElement).textContent = ECO_HINTS[mode] || ECO_HINTS['off'];
+    paintEcoChrome(mode);
+    updateTokenBar();
   };
 
   const openSettings = () => {
@@ -3610,6 +3738,7 @@ try {
   let closeSettings = () => {
     settingsOpen = false;
     keyEditorFor = '';
+    closeEcoMenu();
     $el('settings').hidden = true;
   };
 
@@ -3681,14 +3810,22 @@ try {
     }
     bar.hidden = false;
     const tokens = estimate_tokens(text);
-    count.textContent = `~${tokens} tokens`;
-    if (ecoToggleOn) {
-      toggle.setAttribute('aria-pressed', 'true');
-      toggle.title = 'Eco is enabled for this message';
-    } else {
-      toggle.setAttribute('aria-pressed', 'false');
-      toggle.title = 'Use Eco for this message';
+    const mode = messageEcoMode();
+    const squeezed = compress_message(text, normalize_eco_mode(mode));
+    const active = mode !== 'off';
+    const saved = active && squeezed.after < tokens ? squeezed.saved_pct : 0;
+    count.textContent = saved > 0
+      ? `~${tokens} → ~${squeezed.after} tokens`
+      : `~${tokens} tokens`;
+    const save = $el('ecoSave') as HTMLElement | null;
+    if (save) {
+      save.hidden = saved <= 0;
+      if (saved > 0) save.textContent = `−${saved}%`;
     }
+    toggle.setAttribute('aria-pressed', active ? 'true' : 'false');
+    toggle.title = active
+      ? `Eco ${mode} is on for this message`
+      : 'Use Eco for this message';
   };
 
   const send = () => {
@@ -3769,9 +3906,8 @@ try {
 
     const api = bridge();
     if (!api) return;
-    // Send eco_mode hint if the experimental toggle is on
-    const configuredEcoMode = state && state.eco_mode ? state.eco_mode : 'off';
-    const ecoMode = ecoToggleOn && configuredEcoMode === 'off' ? 'standard' : configuredEcoMode;
+    // Per-message Eco choice; null follows the configured level.
+    const ecoMode = messageEcoMode();
     api.send(sendText, ecoMode, images).then((result: any) => {
       if (!result || !result.ok) {
         failPending((result && result.error) || 'request rejected');
@@ -3857,6 +3993,12 @@ try {
             ? pending.body.querySelector(`.segtool[data-tid="${id}"]`)
             : null;
           if (row) {
+            const output = row.querySelector('.segtool-out') as HTMLElement | null;
+            if (output) {
+              output.textContent = typeof payload.output === 'string' && payload.output
+                ? payload.output
+                : (typeof payload.detail === 'string' && payload.detail ? payload.detail : '(no output)');
+            }
             if (typeof payload.file === 'string' && payload.file) {
               const name = row.querySelector('.segtool-file') as HTMLElement | null;
               if (!name && payload.file) {
@@ -4200,20 +4342,11 @@ try {
     });
   });
 
-  ($el('newProject') as HTMLButtonElement).addEventListener('click', () => {
-    openProject();
-  });
-
   ($el('thinkBtn') as HTMLButtonElement).addEventListener('click', cycleEffort);
 
   ($el('ecoToggle') as HTMLButtonElement).addEventListener('click', () => {
-    const toggle = $el('ecoToggle');
-    ecoToggleOn = !ecoToggleOn;
-    if (ecoToggleOn) {
-      updateTokenBar();
-    } else {
-      updateTokenBar();
-    }
+    ecoChoice = messageEcoMode() === 'off';
+    updateTokenBar();
   });
 
   ($el('chatSearch') as HTMLInputElement).addEventListener('input', paintSessions);
@@ -4301,6 +4434,61 @@ try {
     tab.addEventListener('click', () => { showPane(tab.getAttribute('data-pane') || ''); });
   });
 
+  /* Eco level picker: a real themed list instead of the white native popup. */
+  if (ecoSelectBtn && ecoSelectMenu) {
+    ecoSelectBtn.addEventListener('click', () => {
+      if (ecoSelectMenu.hidden) openEcoMenu();
+      else closeEcoMenu(true);
+    });
+    ecoSelectBtn.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openEcoMenu();
+      } else if (event.key === 'Escape') {
+        closeEcoMenu();
+      }
+    });
+    ecoSelectMenu.addEventListener('click', (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const option = target.closest('[data-eco-value]') as HTMLElement | null;
+      if (!option) return;
+      chooseEcoMode(option.getAttribute('data-eco-value') || 'off');
+    });
+    ecoSelectMenu.addEventListener('keydown', (event: KeyboardEvent) => {
+      const options = Array.from(ecoSelectMenu.querySelectorAll<HTMLElement>('[data-eco-value]'));
+      if (!options.length) return;
+      const index = options.indexOf(document.activeElement as HTMLElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const next = index < 0
+          ? (step > 0 ? 0 : options.length - 1)
+          : (index + step + options.length) % options.length;
+        options[next].focus();
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        options[event.key === 'Home' ? 0 : options.length - 1].focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeEcoMenu(true);
+      } else if (event.key === 'Tab') {
+        closeEcoMenu();
+      }
+    });
+    document.addEventListener('click', (event: Event) => {
+      if (ecoSelectMenu.hidden) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!ecoSelectMenu.contains(target) && !ecoSelectBtn.contains(target)) closeEcoMenu();
+    });
+  }
+
+  /* The three level cards are the quick picker; the select is the compact one. */
+  document.querySelectorAll<HTMLButtonElement>('[data-eco-level]').forEach((tile) => {
+    tile.addEventListener('click', () => chooseEcoMode(tile.getAttribute('data-eco-level') || 'off', false));
+  });
+
   ($el('setModelSearch') as HTMLInputElement).addEventListener('input', paintSettingsModels);
   ($el('setOnlyKeyed') as HTMLInputElement).addEventListener('change', paintSettingsModels);
   const skillSearch = $el('setSkillSearch') as HTMLInputElement | null;
@@ -4336,24 +4524,6 @@ try {
     }
   };
 
-  bindParam('setTemp', 'temp', 'range');
-  bindParam('setTopP', 'top_p', 'range');
-  bindParam('setHold', 'hold', 'boolean');
-  bindParam('setHoldPrefill', 'hold_prefill', 'boolean');
-  bindParam('setHoldMax', 'hold_max', 'number');
-  bindParam('setFallback', 'chat_fallback', 'string');
-  bindParam('setReqTimeout', 'request_timeout', 'number');
-  bindParam('setRetries', 'connect_retries', 'number');
-  bindParam('setTlsStrict', 'tls_strict', 'boolean');
-  bindParam('setStyle', 'style', 'select');
-  bindParam('setTarget', 'target', 'string');
-  bindParam('setRecordTests', 'record_tests', 'boolean');
-  bindParam('setJudgeBackend', 'judge_backend', 'select');
-  bindParam('setJudgeModel', 'judge_model', 'string');
-  bindParam('setAnvilAuto', 'anvil_auto_improve', 'boolean');
-  bindParam('setProbes', 'anvil_probe_count', 'number');
-  bindParam('setVersions', 'anvil_max_versions', 'number');
-  bindParam('setThreshold', 'anvil_threshold', 'number');
   bindParam('setEcoMode', 'eco_mode', 'select');
   bindParam('setAutoCompact', 'auto_compact', 'boolean');
   // experimental
@@ -4375,19 +4545,33 @@ try {
   const projectName = $el('projectName') as HTMLInputElement;
   const folderPathInput = $el('folderPath') as HTMLInputElement;
   const folderChip = $el('folderChip');
+  const folderState = $el('folderState') as HTMLElement;
+  const folderChipPath = $el('folderChipPath') as HTMLElement;
   const projectCreate = $el('projectCreate') as HTMLButtonElement;
 
-  const paintProjectFolder = () => {
+  const setProjectError = (message: string) => {
+    wsError.textContent = message;
+    wsError.hidden = message.length === 0;
+  };
+
+  const paintProjectFolder = (clearInput = true) => {
     const chipName = $el('folderChipName') as HTMLElement;
     if (wsPath) {
       const parts = wsPath.split(/[\\/]/).filter(Boolean);
-      chipName.textContent = parts.length ? parts[parts.length - 1] : wsPath;
+      const leaf = parts.length ? parts[parts.length - 1] : wsPath;
+      chipName.textContent = leaf;
       chipName.title = wsPath;
+      folderChipPath.textContent = wsPath;
+      folderChipPath.title = wsPath;
       folderChip.hidden = false;
       folderPathInput.value = wsPath;
+      folderState.textContent = 'Selected';
+      folderState.classList.add('on');
     } else {
       folderChip.hidden = true;
-      folderPathInput.value = '';
+      if (clearInput) folderPathInput.value = '';
+      folderState.textContent = 'Not selected';
+      folderState.classList.remove('on');
     }
     projectCreate.disabled = !wsPath;
   };
@@ -4546,6 +4730,7 @@ try {
   ($el('folderPickerSelect') as HTMLButtonElement).addEventListener('click', () => {
     if (!fpSelectedPath) return;
     wsPath = fpSelectedPath;
+    setProjectError('');
     paintProjectFolder();
     closeFolderPicker();
   });
@@ -4559,33 +4744,89 @@ try {
   const closeProject = () => {
     projectModal.hidden = true;
     wsPath = '';
-    wsError.textContent = '';
+    setProjectError('');
     projectName.value = '';
-    folderPathInput.value = '';
-    folderChip.hidden = true;
-    projectCreate.disabled = true;
+    paintProjectFolder();
   };
 
   const openProject = () => {
-    wsError.textContent = '';
     wsPath = '';
+    setProjectError('');
     projectName.value = '';
-    folderPathInput.value = '';
-    folderChip.hidden = true;
-    projectCreate.disabled = true;
+    paintProjectFolder();
     projectModal.hidden = false;
     projectName.focus();
   };
 
-  ($el('folderBrowse') as HTMLButtonElement).addEventListener('click', openFolderPicker);
-  folderPathInput.addEventListener('change', () => {
-    wsPath = folderPathInput.value.trim();
+  const browseProjectFolder = async () => {
+    const api = bridge();
+    if (!api) {
+      setProjectError('The folder picker is not ready. Try again.');
+      return;
+    }
+    setProjectError('');
+    const button = $el('folderBrowse') as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      const result = await api.pick_folder_native(wsPath || folderPathInput.value.trim() || undefined);
+      if (result && result.ok && result.path) {
+        wsPath = result.path;
+        paintProjectFolder();
+        return;
+      }
+      if (result && result.cancelled) return;
+      /* No usable system dialog (macOS, Linux, or a locked-down PowerShell):
+         keep going in Forge's own browser instead of dead-ending on an error. */
+      if (!result || result.unsupported || result.native_failed) {
+        openFolderPicker();
+        toast('system picker unavailable · using the in-app browser');
+        return;
+      }
+      setProjectError((result && result.error) || 'Could not open the folder picker.');
+    } catch {
+      openFolderPicker();
+      toast('system picker unavailable · using the in-app browser');
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  const applyTypedFolder = async () => {
+    const raw = folderPathInput.value.trim();
+    setProjectError('');
+    if (!raw) {
+      wsPath = '';
+      paintProjectFolder();
+      return;
+    }
+    const api = bridge();
+    if (!api) return;
+    const result = await api.browse_workspace(raw);
+    if (!result || !result.ok) {
+      wsPath = '';
+      paintProjectFolder(false);
+      setProjectError((result && result.error) || 'That folder could not be opened.');
+      return;
+    }
+    wsPath = result.path || raw;
     paintProjectFolder();
+  };
+
+  ($el('newProject') as HTMLButtonElement).addEventListener('click', () => {
+    openProject();
+    void browseProjectFolder();
+  });
+  ($el('folderBrowse') as HTMLButtonElement).addEventListener('click', () => {
+    void browseProjectFolder();
+  });
+  folderPathInput.addEventListener('change', () => {
+    void applyTypedFolder();
   });
   ($el('folderChipX') as HTMLButtonElement).addEventListener('click', (event: Event) => {
     event.stopPropagation();
     wsPath = '';
     paintProjectFolder();
+    setProjectError('');
   });
   ($el('projectCancel') as HTMLButtonElement).addEventListener('click', closeProject);
   ($el('projectClose') as HTMLButtonElement).addEventListener('click', closeProject);
@@ -4596,22 +4837,23 @@ try {
     }
   });
   projectCreate.addEventListener('click', () => {
-    if (!wsPath) return;
+    const folder = wsPath || folderPathInput.value.trim();
+    if (!folder) return;
     const api = bridge();
     if (!api) return;
-    wsError.textContent = '';
+    setProjectError('');
     const name = projectName.value.trim();
-    api.create_project({ folder: wsPath, name: name || undefined }).then((result: any) => {
+    api.create_project({ folder, name: name || undefined }).then((result: any) => {
       if (!result || !result.ok) {
-        wsError.textContent = (result && result.error) || 'could not create the project';
+        setProjectError((result && result.error) || 'could not create the project');
         return;
       }
       closeProject();
       refreshSessions();
-      const made = (result.project && result.project.name) || name || wsPath;
+      const made = (result.project && result.project.name) || name || folder;
       toast('project created · ' + made);
     }, () => {
-      wsError.textContent = 'could not create the project';
+      setProjectError('could not create the project');
     });
   });
   projectModal.addEventListener('click', (event: Event) => {
@@ -4628,23 +4870,49 @@ try {
   expModelInput.accept = '.gguf,.dduf';
   expModelInput.style.display = 'none';
   document.body.appendChild(expModelInput);
-  ($el('expModelBrowse') as HTMLButtonElement).addEventListener('click', () => expModelInput.click());
+  const setExpModelPath = (displayPath: string) => {
+    const clean = displayPath.trim();
+    if (!clean) return;
+    ($el('expModelPath') as HTMLInputElement).value = clean;
+    commitConfig({ exp_model_path: clean });
+    updateChip('expModelChip', 'expModelChipName', clean);
+    const quant = detectQuant(clean);
+    const detectEl = $el('expModelDetect');
+    if (quant && detectEl) {
+      detectEl.textContent = `Detected quantization: ${quant}`;
+      detectEl.style.color = 'var(--signal)';
+    } else if (detectEl) {
+      detectEl.textContent = '';
+    }
+  };
+
   expModelInput.addEventListener('change', () => {
     const file = expModelInput.files?.[0];
-    if (file) {
-      const displayPath = file.name;
-      ($el('expModelPath') as HTMLInputElement).value = displayPath;
-      commitConfig({ exp_model_path: displayPath });
-      updateChip('expModelChip', 'expModelChipName', displayPath);
-      const quant = detectQuant(displayPath);
-      const detectEl = $el('expModelDetect');
-      if (quant && detectEl) {
-        detectEl.textContent = `Detected quantization: ${quant}`;
-        detectEl.style.color = 'var(--signal)';
-      } else if (detectEl) {
-        detectEl.textContent = '';
+    if (file) setExpModelPath(file.name);
+  });
+
+  ($el('expModelBrowse') as HTMLButtonElement).addEventListener('click', async () => {
+    const api = bridge();
+    const current = ($el('expModelPath') as HTMLInputElement).value.trim();
+    if (api && typeof api.pick_file_native === 'function') {
+      try {
+        const result = await api.pick_file_native(current || undefined);
+        if (result && result.ok && result.path) {
+          setExpModelPath(result.path);
+          return;
+        }
+        if (result && result.cancelled) return;
+        if (result && (result.unsupported || result.native_failed)) {
+          expModelInput.click();
+          return;
+        }
+        if (result && result.error) toast(String(result.error));
+        return;
+      } catch {
+        /* A blocked native picker should not dead-end the Browse button. */
       }
     }
+    expModelInput.click();
   });
 
   ($el('expTestModel') as HTMLButtonElement).addEventListener('click', async () => {
@@ -4874,22 +5142,6 @@ try {
     return !askModal.hidden || !permitModal.hidden || !projectModal.hidden || (picker !== null && !picker.hidden);
   };
 
-  const insecureBox = $el('setInsecure') as HTMLInputElement;
-  insecureBox.addEventListener('change', () => {
-    if (insecureBox.checked && !window.confirm(
-      'Skip TLS verification?\n\n' +
-      'Certificate checks will be off for every provider API call Forge makes, ' +
-      'so traffic can be intercepted by anyone on the network path. ' +
-      'Codex token refresh keeps verification on. ' +
-      'Unchecking the box restores verification immediately.\n\n' +
-      'Enable it anyway?'
-    )) {
-      insecureBox.checked = false;
-      return;
-    }
-    commitConfig({ insecure: insecureBox.checked });
-  });
-
   const bindPassToggle = (toggleId: string, inputId: string) => {
     const toggle = $el(toggleId) as HTMLButtonElement;
     const input = $el(inputId) as HTMLInputElement;
@@ -4910,65 +5162,6 @@ try {
   };
 
   bindPassToggle('passToggle', 'pass');
-  bindPassToggle('sealPassToggle', 'sealPass');
-  bindPassToggle('sealPass2Toggle', 'sealPass2');
-
-  const sealPass = $el('sealPass') as HTMLInputElement;
-  const sealPass2 = $el('sealPass2') as HTMLInputElement;
-  const sealStrength = $el('sealStrength');
-
-  const paintSealStrength = () => {
-    const value = sealPass.value;
-    sealStrength.hidden = !value;
-    if (!value) {
-      sealStrength.removeAttribute('data-score');
-      $el('sealStrengthLabel').textContent = 'very weak';
-      return;
-    }
-    const strength = scorePassphrase(value);
-    sealStrength.setAttribute('data-score', String(strength.score));
-    $el('sealStrengthLabel').textContent = strength.score < 2
-      ? strength.label + ' — too weak to seal'
-      : strength.label;
-  };
-
-  sealPass.addEventListener('input', paintSealStrength);
-
-  ($el('sealVaultBtn') as HTMLButtonElement).addEventListener('click', () => {
-    const api = bridge();
-    const failure = $el('sealErr');
-    failure.textContent = '';
-    if (!api) return;
-    const value = sealPass.value;
-    if (!value) {
-      failure.textContent = 'enter a passphrase';
-      return;
-    }
-    if (value !== sealPass2.value) {
-      failure.textContent = 'passphrases do not match';
-      return;
-    }
-    if (passphraseTooWeak(value)) {
-      failure.textContent = 'passphrase is too weak — use at least 12 characters, or 8+ with mixed character classes';
-      return;
-    }
-    api.seal_vault(value, sealPass2.value).then((result: any) => {
-      if (!result || !result.ok) {
-        failure.textContent = (result && result.error) || 'could not seal the vault';
-        playSound('error');
-        return;
-      }
-      sealPass.value = '';
-      sealPass2.value = '';
-      paintSealStrength();
-      applyState(result.state);
-      toast('vault sealed · unlock with that passphrase');
-      playSound('unlock');
-    }, () => {
-      failure.textContent = 'could not seal the vault';
-    });
-  });
-
   /* ─────────── first-run setup: welcome, AI notice, theme, keys, done ─────────── */
 
   const setup = $el('setup') as HTMLElement;
@@ -4988,6 +5181,12 @@ try {
       const dot = document.createElement('i');
       dot.className = index === setupAt ? 'on' : index < setupAt ? 'done' : '';
       dots.appendChild(dot);
+    }
+    const stepText = $el('setupStepText');
+    if (stepText) {
+      stepText.textContent = setupAt === SETUP_LAST
+        ? 'Final step'
+        : `Step ${setupAt + 1} of ${SETUP_LAST + 1}`;
     }
     ($el('setupBack') as HTMLButtonElement).hidden = setupAt === 0;
     if (setupReturningForNotice) ($el('setupBack') as HTMLButtonElement).hidden = true;
@@ -5034,7 +5233,7 @@ try {
         card.dataset['themeId'] = theme.id;
         card.setAttribute('aria-checked', 'false');
         const swatch = document.createElement('span');
-        swatch.className = 'swatch';
+        swatch.className = 'themepreview';
         swatch.setAttribute('aria-hidden', 'true');
         for (let i = 0; i < 3; i += 1) swatch.appendChild(document.createElement('i'));
         const name = document.createElement('span');
@@ -5231,8 +5430,8 @@ try {
     setupAt = setupReturningForNotice ? SETUP_NOTICE : 0;
     paintSetupThemes();
     paintSetupKeys();
-    showSetupStep(setupAt);
     setup.hidden = false;
+    showSetupStep(setupAt);
   };
 
   const soundBox = $el('setSound') as HTMLInputElement;
@@ -5264,6 +5463,11 @@ try {
   };
 
   const paintPromptState = (note?: string): void => {
+    const badge = document.getElementById('promptBadge');
+    if (badge) {
+      badge.textContent = promptOn.checked ? 'On' : 'Off';
+      badge.classList.toggle('on', promptOn.checked);
+    }
     if (note) {
       promptState.textContent = note;
       return;
@@ -5287,6 +5491,8 @@ try {
 
   const paintPromptList = (): void => {
     promptList.innerHTML = '';
+    const count = document.getElementById('savedPromptCount');
+    if (count) count.textContent = savedPrompts.length ? `${savedPrompts.length} saved` : 'Forge only';
 
     const row_for = (id: string, name: string, text: string, built_in: boolean): void => {
       const row = document.createElement('div');
@@ -5302,7 +5508,8 @@ try {
       label.textContent = name;
       const meta = document.createElement('span');
       meta.className = 'promptitem-meta';
-      meta.textContent = built_in ? 'default' : `${text.trim().split('\n').length} lines`;
+      const lineCount = text.trim().split('\n').length;
+      meta.textContent = built_in ? 'default' : `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`;
       pick.appendChild(label);
       pick.appendChild(meta);
       pick.addEventListener('click', () => {
@@ -5447,7 +5654,7 @@ try {
         applyState(data.state);
         paintDrawer(data.drawer);
         paintVersion(data.version);
-        resetThread((data.room && data.room.turns) || []);
+        resetThread(bootTurns(data));
         paintSessions();
         paintTitle();
         ($el('input') as HTMLInputElement).focus();
@@ -5609,7 +5816,7 @@ try {
       paintDrawer(data.drawer);
       paintVersion(data.version);
       void checkUpdates(false);
-      resetThread((data.room && data.room.turns) || []);
+      resetThread(bootTurns(data));
       paintSessions();
       paintTitle();
       paintSendButton();
@@ -5645,4 +5852,3 @@ try {
 
   boot();
 })();
-

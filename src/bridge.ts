@@ -1,12 +1,14 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { execFile } from 'node:child_process';
 
 import type { BrowserWindow, Webview } from '@webviewjs/webview';
 
 import { expand_home } from './agent/workspace';
 import { Forge3Session } from './forge_session';
 import * as P from './core/providers';
+import * as opencodeApp from './core/auth/opencodeApp';
 import { list_skills } from './core/skills';
 import { APP_LABEL, APP_VERSION } from './core/version';
 import { drawer_label } from './paths';
@@ -21,6 +23,127 @@ export interface SkillInfo {
 }
 
 export type EventSink = (event: string, payload: Record<string, any>) => void;
+
+/* Windows PowerShell's FolderBrowserDialog is the old tree picker. The shell's
+   IFileOpenDialog with FOS_PICKFOLDERS is the Explorer-style picker users
+   expect, and it is compiled here so the app needs no extra DLL. */
+const FOLDER_PICKER_SCRIPT = String.raw`$ErrorActionPreference = 'Stop'
+$source = @'
+using System;
+using System.Runtime.InteropServices;
+
+namespace ForgeDialogs
+{
+    [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
+    internal class FileOpenDialog { }
+
+    [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IFileOpenDialog
+    {
+        [PreserveSig] int Show(IntPtr hwndOwner);
+        void SetFileTypes(uint cFileTypes, IntPtr rgFilterSpec);
+        void SetFileTypeIndex(uint iFileType);
+        void GetFileTypeIndex(out uint piFileType);
+        void Advise(IntPtr pfde, out uint pdwCookie);
+        void Unadvise(uint dwCookie);
+        void SetOptions(uint fos);
+        void GetOptions(out uint pfos);
+        void SetDefaultFolder(IShellItem psi);
+        void SetFolder(IShellItem psi);
+        void GetFolder(out IShellItem ppsi);
+        void GetCurrentSelection(out IShellItem ppsi);
+        void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+        void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string pszName);
+        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string pszTitle);
+        void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string pszText);
+        void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string pszLabel);
+        void GetResult(out IShellItem ppsi);
+        void AddPlace(IShellItem psi, int fdap);
+        void SetDefaultExtension([MarshalAs(UnmanagedType.LPWStr)] string pszDefaultExtension);
+        void Close(int hr);
+        void SetClientGuid(ref Guid guid);
+        void ClearClientData();
+        void SetFilter(IntPtr pFilter);
+        void GetResults(out IShellItemArray ppenum);
+        void GetSelectedItems(out IShellItemArray ppsai);
+    }
+
+    [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IShellItem
+    {
+        void BindToHandler(IntPtr pbc, ref Guid bhid, ref Guid riid, out IntPtr ppv);
+        void GetParent(out IShellItem ppsi);
+        void GetDisplayName(uint sigdnName, [MarshalAs(UnmanagedType.LPWStr)] out string ppszName);
+        void GetAttributes(uint sfgaoMask, out uint psfgaoAttribs);
+        void Compare(IShellItem psi, uint hint, out int piOrder);
+    }
+
+    [ComImport, Guid("b63ea76d-1f85-456f-a19c-48159efa858b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IShellItemArray
+    {
+        void BindToHandler(IntPtr pbc, ref Guid bhid, ref Guid riid, out IntPtr ppvOut);
+        void GetPropertyStore(int flags, ref Guid riid, out IntPtr ppv);
+        void GetPropertyDescriptionList(IntPtr keyType, ref Guid riid, out IntPtr ppv);
+        void GetAttributes(int attribFlags, uint sfgaoMask, out uint psfgaoAttribs);
+        void GetCount(out uint pdwNumItems);
+        void GetItemAt(uint dwIndex, out IShellItem ppsi);
+        void EnumItems(out IntPtr ppenumShellItems);
+    }
+
+    public static class FolderPicker
+    {
+        private const uint FOS_PICKFOLDERS = 0x00000020;
+        private const uint FOS_FORCEFILESYSTEM = 0x00000040;
+        private const uint SIGDN_FILESYSPATH = 0x80058000;
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+        private static extern void SHCreateItemFromParsingName(
+            [MarshalAs(UnmanagedType.LPWStr)] string pszPath,
+            IntPtr pbc,
+            [MarshalAs(UnmanagedType.LPStruct)] Guid riid,
+            out IShellItem ppv);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        public static string ShowDialog(string title, string initialDir)
+        {
+            IFileOpenDialog dialog = null;
+            try
+            {
+                dialog = (IFileOpenDialog)new FileOpenDialog();
+                dialog.SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
+                if (!string.IsNullOrEmpty(title)) dialog.SetTitle(title);
+                if (!string.IsNullOrEmpty(initialDir) && System.IO.Directory.Exists(initialDir))
+                {
+                    IShellItem initialFolder;
+                    SHCreateItemFromParsingName(initialDir, IntPtr.Zero, typeof(IShellItem).GUID, out initialFolder);
+                    if (initialFolder != null) dialog.SetFolder(initialFolder);
+                }
+                if (dialog.Show(GetForegroundWindow()) != 0) return null;
+                IShellItem result;
+                dialog.GetResult(out result);
+                string path;
+                result.GetDisplayName(SIGDN_FILESYSPATH, out path);
+                return path;
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                if (dialog != null) Marshal.ReleaseComObject(dialog);
+            }
+        }
+    }
+}
+'@
+Add-Type -TypeDefinition $source -Language CSharp
+$initial = $env:FORGE_PROJECT_FOLDER
+$result = [ForgeDialogs.FolderPicker]::ShowDialog('Choose a project folder', $initial)
+if ($result) { [Console]::Write([Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($result))) }
+`;
 
 export class Api {
   _window: BrowserWindow | null = null;
@@ -62,6 +185,10 @@ export class Api {
       state: this._session.get_state(),
       models: this._session.model_choices(),
       sessions: this._session.list_sessions(),
+      /* The UI restores the open conversation from here. The forge room holds
+         prompt work; a plain chat lives in `plain_chat`, so booting from the
+         room alone is what used to leave a reopened chat looking empty. */
+      session: this._session._public_session_payload(),
       room: this._session.room_snapshot('forge'),
       backends: this._session.backend_catalog(),
       drawer: drawer_label(),
@@ -171,10 +298,12 @@ export class Api {
       so an impossible choice does not stay pinned. */
   async probe_opencode(): Promise<Record<string, any>> {
     await P.ensure_opencode_catalog();
-    const { probe_free_tier } = await import('./core/auth/opencodeAuth');
+    const { probe_free_tier, key_kind } = await import('./core/auth/opencodeAuth');
     const models = [...(P.BACKENDS['opencode']?.models ?? [])];
     if (!models.length) return { ok: true, probed: 0 };
-    const states = await probe_free_tier(models, 8000);
+    /* No probe for the app's own free tier: its catalogue is the authority,
+       and probing by paid key would spend credits just to build a picker. */
+    const states = opencodeApp.available() ? [] : key_kind() === 'console' ? [] : await probe_free_tier(models, 8000);
     const usable = states.filter((s) => s.ok).map((s) => s.model);
     const repin = this._session.repin_refused_opencode_model();
     return {
@@ -215,7 +344,7 @@ export class Api {
   }
 
   async connect_gateway(gateway: string, credential: string): Promise<Record<string, any>> {
-    const result = this._session.connect_gateway(gateway, credential);
+    const result = await this._session.connect_gateway(gateway, credential);
     if (!result.ok) return result;
     if (gateway === 'vercel-gateway' || gateway === 'cloudflare-gateway') {
       const catalog = await P.refresh_api_gateway_catalog(gateway);
@@ -307,6 +436,115 @@ export class Api {
       folders,
       drives: _drive_roots(),
     };
+  }
+
+  async pick_folder_native(initialPath?: string): Promise<Record<string, any>> {
+    if (process.platform !== 'win32') {
+      return { ok: false, unsupported: true };
+    }
+
+    const script = FOLDER_PICKER_SCRIPT;
+    const candidate = String(initialPath ?? '').trim();
+
+    try {
+      const stdout = await new Promise<string>((resolve, reject) => {
+        execFile(
+          'powershell.exe',
+          ['-NoLogo', '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-Command', script],
+          {
+            windowsHide: true,
+            env: { ...process.env, FORGE_PROJECT_FOLDER: candidate },
+            maxBuffer: 1024 * 1024,
+          },
+          (error, output, stderr) => {
+            if (error) {
+              reject(new Error(String(stderr || error.message).trim()));
+              return;
+            }
+            resolve(String(output || '').trim());
+          },
+        );
+      });
+      if (!stdout) return { ok: false, cancelled: true };
+      const selected = Buffer.from(stdout, 'base64').toString('utf8').trim();
+      if (!selected || !fs.statSync(selected).isDirectory()) {
+        return { ok: false, error: 'The selected location is not a folder.' };
+      }
+      return { ok: true, path: selected };
+    } catch (error) {
+      /* The raw PowerShell failure includes the whole -Command script. Keep it
+         in the log and hand the page a short reason it can recover from. */
+      console.error('pick_folder_native failed:', error);
+      return {
+        ok: false,
+        native_failed: true,
+        error: 'The system folder picker could not open.',
+      };
+    }
+  }
+
+  async pick_file_native(initialPath?: string): Promise<Record<string, any>> {
+    if (process.platform !== 'win32') {
+      return { ok: false, unsupported: true };
+    }
+
+    const script = [
+      "$ErrorActionPreference = 'Stop'",
+      'Add-Type -AssemblyName System.Windows.Forms',
+      '$dialog = New-Object System.Windows.Forms.OpenFileDialog',
+      "$dialog.Title = 'Choose a model file'",
+      "$dialog.Filter = 'GGUF models (*.gguf;*.dduf)|*.gguf;*.dduf|All files (*.*)|*.*'",
+      '$dialog.CheckFileExists = $true',
+      '$dialog.CheckPathExists = $true',
+      '$dialog.Multiselect = $false',
+      '$dialog.RestoreDirectory = $true',
+      '$initial = $env:FORGE_MODEL_FILE',
+      'if ($initial) {',
+      '  if ([System.IO.File]::Exists($initial)) {',
+      '    $dialog.InitialDirectory = [System.IO.Path]::GetDirectoryName($initial)',
+      '    $dialog.FileName = [System.IO.Path]::GetFileName($initial)',
+      '  } elseif ([System.IO.Directory]::Exists($initial)) {',
+      '    $dialog.InitialDirectory = $initial',
+      '  }',
+      '}',
+      'if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Write([Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($dialog.FileName))) }',
+      '$dialog.Dispose()',
+    ].join('; ');
+    const candidate = String(initialPath ?? '').trim();
+
+    try {
+      const stdout = await new Promise<string>((resolve, reject) => {
+        execFile(
+          'powershell.exe',
+          ['-NoLogo', '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-Command', script],
+          {
+            windowsHide: true,
+            env: { ...process.env, FORGE_MODEL_FILE: candidate },
+            maxBuffer: 1024 * 1024,
+          },
+          (error, output, stderr) => {
+            if (error) {
+              reject(new Error(String(stderr || error.message).trim()));
+              return;
+            }
+            resolve(String(output || '').trim());
+          },
+        );
+      });
+      if (!stdout) return { ok: false, cancelled: true };
+      const selected = Buffer.from(stdout, 'base64').toString('utf8').trim();
+      if (!selected || !fs.statSync(selected).isFile()) {
+        return { ok: false, error: 'The selected location is not a model file.' };
+      }
+      return { ok: true, path: selected };
+    } catch (error) {
+      console.error('pick_file_native failed:', error);
+      return {
+        ok: false,
+        native_failed: true,
+        error: 'The system file picker could not open.',
+      };
+    }
   }
 
   minimize(): Record<string, any> {

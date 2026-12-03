@@ -56,6 +56,7 @@ import {
   _exc_msg,
   type EventSink,
 } from './session';
+import * as opencodeApp from './core/auth/opencodeApp';
 
 export { ForgeSessionBase, Job, RoomState };
 
@@ -591,6 +592,11 @@ export class Forge3Session extends ForgeSessionBase {
     const short = model.split('/').slice(-1)[0];
     const sandbox = this._sandbox_dir();
     const since = Date.now();
+    /* OpenCode creates its project from the CLI's working directory: the
+       gateway's free AI therefore gets its own OpenCode project rooted in
+       Forge's private sandbox for this session. */
+    opencodeApp.set_project_dir(sandbox);
+    opencodeApp.set_session_id(this._session_id ?? '');
     this._reset_passed_questions();
     const lite_config = { ...job.config, workspace: sandbox, agent_enabled: true };
     /* Build the cascade list: pinned model first, then the backend's fallback

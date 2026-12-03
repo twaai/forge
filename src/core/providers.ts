@@ -9,7 +9,9 @@ import {
   plan as codex_plan,
 } from './auth/codexAuth';
 import * as opencodeAuth from './auth/opencodeAuth';
+import * as opencodeApp from './auth/opencodeApp';
 import * as apiGateways from './auth/apiGateways';
+import * as gatewayState from './auth/gatewayState';
 import { httpRequest } from './httpTransport';
 import { restrictPrivateDir, writePrivateFile } from './secretFiles';
 import { OPENROUTER_MODELS, ORCAROUTER_MODELS, VENICE_MODELS, UNCENSORED_MODELS_BY_BACKEND, is_media_only_model } from './models/modelCatalogs';
@@ -578,7 +580,15 @@ export interface BackendOptions {
       ~/.codex/auth.json and the plan is readable from it, so no key exists to
       paste. Listed apart from providers for that reason. */
   gateway?: boolean;
+  /** The endpoint publishes its model catalogue without a key. Forge can list
+      those models before the reader pastes a credential; chat calls still need
+      the key. */
+  public_catalog?: boolean;
 }
+
+/** Marker key for a catalogue-only request to a provider whose /models route
+    is public. It is never sent as a credential. */
+export const PUBLIC_CATALOG_KEY = '@public-catalog';
 
 /** Conservative support check for image inputs. Model IDs and provider
     catalogues do not expose one portable capability field, so unknown models
@@ -622,6 +632,7 @@ export class Backend {
   free: boolean;
   blurb: string;
   gateway: boolean;
+  public_catalog: boolean;
 
   constructor(name: string, base_url: string, default_model: string, options: BackendOptions = {}) {
     this.name = name;
@@ -635,6 +646,7 @@ export class Backend {
     this.free = options.free ?? false;
     this.blurb = options.blurb ?? '';
     this.gateway = options.gateway ?? false;
+    this.public_catalog = options.public_catalog ?? false;
     if (!this.cascade.length && this.default_model) this.cascade = [this.default_model];
     if (!this.models.length && this.cascade.length) this.models = [...this.cascade];
   }
@@ -648,6 +660,9 @@ export class Backend {
   }
 
   load_key(): string | null {
+    /* a gateway the reader disconnected stays off even when its credential
+       still exists somewhere else on the machine */
+    if (this.gateway && gatewayState.is_disabled(this.name)) return null;
     if (this.dialect === 'codex') {
       return available() ? 'codex-login' : null;
     }
@@ -777,7 +792,6 @@ export const PERPLEXITY_MODELS: string[] = [
 export const COHERE_MODELS: string[] = [
   'command-a-03-2025', 'command-r-plus-08-2024', 'command-r-08-2024',
 ];
-
 export const BACKENDS: Record<string, Backend> = {
   anthropic: new Backend(
     'anthropic', '', 'claude-opus-5-5',
@@ -968,7 +982,8 @@ codex: new Backend(
       models: SAMBANOVA_MODELS,
       env_keys: ['SAMBANOVA_API_KEY'],
       free: true,
-      blurb: 'FREE tier · fast open models',
+      public_catalog: true,
+      blurb: 'FREE tier · fast open models · public model catalogue',
     },
   ),
   fireworks: new Backend(
@@ -1076,6 +1091,7 @@ codex: new Backend(
       cascade: ['openai/gpt-6-astra', 'openai/gpt-5.6-sol'],
       models: ['openai/gpt-6-astra', 'openai/gpt-6.1-sol', 'openai/gpt-5.6-sol', 'openai/gpt-5.6-luna'],
       env_keys: ['AIMLAPI_KEY'],
+      public_catalog: true,
       blurb: 'paid · AI/ML API · GPT-6 Astra + 400 more through one key',
     },
   ),
@@ -1127,18 +1143,78 @@ codex: new Backend(
     'arena', 'https://api.arena.ai/v1', '',
     { env_keys: ['ARENA_API_KEY'], blurb: 'OpenAI-compatible · Arena multi-provider gateway · live account models' },
   ),
+  requesty: new Backend(
+    'requesty', 'https://router.requesty.ai/v1', '',
+    {
+      public_catalog: true,
+      env_keys: ['REQUESTY_API_KEY'],
+      blurb: 'paid · Requesty router · 600+ models · public model catalogue',
+    },
+  ),
+  synthetic: new Backend(
+    'synthetic', 'https://api.synthetic.new/openai/v1', '',
+    {
+      public_catalog: true,
+      env_keys: ['SYNTHETIC_API_KEY'],
+      blurb: 'paid · Synthetic · hosted open models · public model catalogue',
+    },
+  ),
+  nanogpt: new Backend(
+    'nanogpt', 'https://api.nano-gpt.com/v1', '',
+    {
+      public_catalog: true,
+      env_keys: ['NANOGPT_API_KEY'],
+      blurb: 'paid · NanoGPT · multi-provider router · public model catalogue',
+    },
+  ),
+  aihubmix: new Backend(
+    'aihubmix', 'https://api.aihubmix.com/v1', '',
+    {
+      public_catalog: true,
+      env_keys: ['AIHUBMIX_API_KEY'],
+      blurb: 'paid · AIHubMix · one key for many models · public model catalogue',
+    },
+  ),
+  ai302: new Backend(
+    'ai302', 'https://api.302.ai/v1', '',
+    {
+      env_keys: ['API302_KEY', '302AI_API_KEY'],
+      blurb: 'paid · 302.ai · multi-model API',
+    },
+  ),
+  lmstudio: new Backend(
+    'lmstudio', 'https://api.lmstudio.ai/v1', '',
+    {
+      env_keys: ['LM_STUDIO_API_KEY'],
+      blurb: 'paid · LM Studio Cloud · hosted open models',
+    },
+  ),
+  upstage: new Backend(
+    'upstage', 'https://api.upstage.ai/v1/solar', '',
+    {
+      env_keys: ['UPSTAGE_API_KEY'],
+      blurb: 'paid · Upstage Solar · OpenAI-compatible endpoint',
+    },
+  ),
 };
 
-const OPENCODE_CATALOG_READY: Promise<void> = opencodeAuth.catalog().then(async (models) => {
-  /* Only the free tier, and only what the endpoint serves today: Zen's free
-     models are the ones whose id ends in `-free`, and a frozen copy would keep
-     offering what OpenCode has retired. An empty answer keeps the cascade
-     fallback rather than emptying the gateway while offline. */
-  const offered = [...models];
-  /* A pasted Zen key belongs to a console account that may carry billing, so
-     the paid catalogue is worth offering too — the probe still hides every
-     model this account may not actually use. */
-  if (opencodeAuth.has_stored()) {
+const OPENCODE_CATALOG_READY: Promise<void> = (async () => {
+  /* The app's own free tier is the gateway: the CLI reads the live catalogue
+     from the local service and runs the models with the app's credential.
+     Without the app installed, fall back to the direct Zen/Console endpoints. */
+  const app_models = await opencodeApp.models();
+  const from_app = app_models.length > 0;
+  const console_key = !from_app && opencodeAuth.key_kind() === 'console';
+  const models = from_app ? app_models
+    : console_key ? await opencodeAuth.catalog_account()
+      : await opencodeAuth.catalog();
+  const offered = from_app ? [...app_models]
+    : console_key
+      /* Free ids are spent through the OpenCode app; on the Console endpoint
+         they come back as a 429 allowance error. */
+      ? models.filter((id) => !opencodeAuth.is_free_model(id))
+      : [...models];
+  if (!from_app && !console_key && opencodeAuth.has_stored()) {
     try {
       for (const id of await opencodeAuth.catalog_paid()) {
         if (!offered.includes(id)) offered.push(id);
@@ -1147,9 +1223,19 @@ const OPENCODE_CATALOG_READY: Promise<void> = opencodeAuth.catalog().then(async 
       /* paid list is a bonus; the free tier already stands on its own */
     }
   }
-  if (offered.length) BACKENDS['opencode'].models = offered;
-}).catch(() => {
-  /* catalog() already swallows network failures; this only guards the update */
+  if (offered.length) {
+    BACKENDS['opencode'].models = offered;
+    if (from_app || console_key) {
+      BACKENDS['opencode'].default_model = offered[0];
+      BACKENDS['opencode'].cascade = [offered[0]];
+      BACKENDS['opencode'].blurb = from_app
+        ? 'OpenCode app · free models from its own local service · paid models go through API keys'
+        : 'OpenCode app account · Console API key · live account models';
+    }
+  }
+})().catch(() => {
+  /* catalog()/catalog_account() already swallow network failures; this only
+     guards the update */
 });
 
 export async function ensure_opencode_catalog(): Promise<void> {
@@ -1229,6 +1315,13 @@ export const _PROVIDER_LABELS: Record<string, string> = {
   opinference: 'OP Inference',
   infercom: 'Infercom',
   arena: 'Arena',
+  requesty: 'Requesty',
+  synthetic: 'Synthetic',
+  nanogpt: 'NanoGPT',
+  aihubmix: 'AIHubMix',
+  ai302: '302.ai',
+  lmstudio: 'LM Studio',
+  upstage: 'Upstage',
 };
 
 /** Some endpoints accept the request, answer 200, and only then report the
@@ -1357,6 +1450,12 @@ export function format_provider_error(error: unknown, backend_name: string): str
     const reason = raw.includes('expired') ? 'API key expired' : 'API key was rejected';
     return `${label} ${reason}. ${key_action}`;
   }
+  if (raw.includes('free usage limit') && (backend_key === 'opencode' || backend_key === 'opencode-console' || backend_key === 'opencode-go')) {
+    /* The account's free allowance is spent, not the model: no key or routing
+       change can bring it back, and "rate limit" would send the reader to wait
+       a minute instead of to the place where the allowance is renewed. */
+    return 'OpenCode free usage limit is reached for this account. Subscribe or top up OpenCode Models credits, then retry.';
+  }
   if (status === 402) return `${label} credits are depleted. Add provider credits, then retry.`;
   if (raw.includes('free tier') || raw.includes('fre[eé]tier')) {
     /* OpenCode restricts its free tier to its own app. Saying so plainly is
@@ -1465,8 +1564,9 @@ interface LiveModelCatalog {
 const _live_models: Map<string, LiveModelCatalog> = new Map<string, LiveModelCatalog>();
 const _live_sets: Map<string, Set<string>> = new Map<string, Set<string>>();
 const _live_retired: Map<string, Set<string>> = new Map<string, Set<string>>();
-/* Persisted catalogues help compare versions, but are not offered until the
-   provider confirms them in this app session. */
+/* A catalogue fetched in an earlier session is still the best answer we have
+   for a provider that is offline now. It is marked available when it is read
+   back, so the picker is never empty merely because the app was restarted. */
 const _live_fresh: Set<string> = new Set<string>();
 
 function _live_list(value: unknown): string[] {
@@ -1535,6 +1635,7 @@ export function set_live_models(raw: unknown): void {
     _live_models.set(name, entry);
     _live_sets.set(name, new Set(entry.models));
     _live_retired.set(name, new Set(entry.retired));
+    _live_fresh.add(name);
   }
 }
 
@@ -1622,6 +1723,12 @@ function _live_error(error: unknown): string {
   return text || 'the provider did not answer';
 }
 
+/** Whether we still have a usable list from an earlier answer. A failed
+    refresh must not empty the picker when that list exists. */
+function previous_models(name: string): boolean {
+  return Boolean(_live_models.get(String(name ?? ''))?.models.length);
+}
+
 /** Ask every configured provider for its live model list. Gateways are
     skipped: Codex and OpenCode reach their models through a login and their
     own catalogue, not through a key on a `/models` endpoint. Providers with
@@ -1635,13 +1742,16 @@ export async function refresh_live_models(verify = true): Promise<LiveRefreshRes
   const synced_at: Record<string, number> = {};
   await Promise.all(Object.entries(BACKENDS).map(async ([name, backend]) => {
     if (backend.gateway) return;
-    if (!backend.has_key()) {
+    const hasKey = backend.has_key();
+    if (!hasKey && !backend.public_catalog) {
       _live_fresh.delete(name);
       skipped.push(name);
       return;
     }
     try {
-      const client = open_client(backend, null, verify);
+      /* A public catalogue needs no credential. The marker key is stripped
+         from the HTTP request below; chat calls still require a real key. */
+      const client = open_client(backend, hasKey ? null : PUBLIC_CATALOG_KEY, verify);
       const entries = await client.list_model_entries();
       const seen = new Set<string>();
       const models: string[] = [];
@@ -1657,7 +1767,7 @@ export async function refresh_live_models(verify = true): Promise<LiveRefreshRes
         if (models.length >= 2048) break;
       }
       if (!models.length) {
-        _live_fresh.delete(name);
+        if (!previous_models(name)) _live_fresh.delete(name);
         failed.push(name);
         errors[name] = 'the provider listed no model';
         return;
@@ -1681,7 +1791,7 @@ export async function refresh_live_models(verify = true): Promise<LiveRefreshRes
       if (gone.size) retired[name] = [...gone];
       synced_at[name] = at;
     } catch (error) {
-      _live_fresh.delete(name);
+      if (!previous_models(name)) _live_fresh.delete(name);
       failed.push(name);
       errors[name] = _live_error(error);
     }
@@ -1706,17 +1816,22 @@ export function model_choices(
        reader to go and paste something that does not exist, so what decides
        usability is the login being present, not a file in the keys folder. */
     const keyed = be.gateway ? gateway_reader(name).connected : be.has_key();
+    /* The picker is a list of models the reader can actually call. A provider
+       with no key (and a gateway with no login) is not usable, so its models
+       stay out of every model list until a credential is saved. */
+    if (!keyed) continue;
     const live = live_models_for(name);
     const seen = new Set<string>();
     let catalog: string[] = [];
-    /* Keyed built-in providers come only from the latest fetched catalogue.
-       Custom providers are different: their configured model list is entered
-       by the reader and must remain usable when the endpoint has no /models
-       route (or its model-list request fails). Gateways likewise own their
-       catalogue through their account login. */
+    /* A successful live catalogue wins. When the provider cannot be reached,
+       its shipped list keeps the picker usable rather than showing nothing —
+       a network failure is not a statement that the models were retired.
+       Gateways and custom providers always own their own list. */
     const discovered = be.gateway || _custom_ids.has(name)
       ? be.models
-      : live_catalog_fresh(name) ? live : [];
+      : live_catalog_fresh(name)
+        ? (live.length ? live : be.models)
+        : (be.models.length ? be.models : []);
     for (const model of discovered) {
       if (seen.has(model)) continue;
       seen.add(model);
@@ -2085,6 +2200,49 @@ export class AnthropicClient extends Client {
 
 export const _EXTRA: Record<string, string> = { 'HTTP-Referer': 'https://localhost/forge3', 'X-Title': 'forge3' };
 
+/** The `opencode` gateway when the desktop app is installed: its free models
+ *  are served by the app itself, through its CLI and local service. */
+export class OpenCodeAppClient extends Client {
+  private readonly _free: Promise<string[]>;
+
+  constructor() {
+    super();
+    this._free = opencodeApp.models();
+  }
+
+  override async *stream(
+    model: string,
+    system: string | null,
+    messages: ChatMessage[],
+    _max_tokens = 4000,
+    _temperature = 0.9,
+    _json_mode = false,
+    _top_p = 1,
+    _tools: ToolDef[] | null = null,
+    signal?: AbortSignal,
+    _effort = 'medium',
+    _onActivity?: () => void,
+  ): AsyncIterable<string> {
+    const id = String(model ?? '').trim();
+    const free = await this._free;
+    if (!free.includes(id)) {
+      throw new Error(`${id} is not a free model of the OpenCode app. Connect an API key for paid models.`);
+    }
+    /* The CLI takes one message, so the conversation is written out plainly
+       in the order Forge already prepared it. */
+    const lines: string[] = [];
+    if (system && system.trim()) lines.push(system.trim());
+    for (const message of messages ?? []) {
+      const role = String(message.role ?? 'user');
+      const content = typeof message.content === 'string'
+        ? message.content
+        : JSON.stringify(message.content ?? '');
+      lines.push(`${role}: ${content}`);
+    }
+    yield* opencodeApp.answer(id, lines.join('\n\n'), signal);
+  }
+}
+
 export class OpenAICompatClient extends Client {
   static readonly _EXTRA: Record<string, string> = _EXTRA;
 
@@ -2092,6 +2250,19 @@ export class OpenAICompatClient extends Client {
   private readonly _base_url: string;
   private readonly _request_body: Record<string, any>;
   private readonly _verify: boolean;
+
+  /** OpenCode answers 429 when the account's free allowance is spent or its
+      Credits balance is empty. That will not clear after a 4-second breath,
+      and retrying it four times held the UI on "reading the request" for 40
+      seconds. Other providers do use 429 for a busy endpoint, so they keep
+      the normal backoff. */
+  private _busy_retries(): number {
+    try {
+      return new URL(this._base_url).hostname.toLowerCase() === 'opencode.ai' ? 0 : 4;
+    } catch {
+      return 4;
+    }
+  }
 
   private readonly _request_headers: Record<string, string>;
 
@@ -2116,6 +2287,24 @@ export class OpenAICompatClient extends Client {
       simply never built for this endpoint. */
   _takes_reasoning_param(): boolean {
     return !/integrate\.api\.nvidia\.com/.test(String(this._base_url || '').toLowerCase());
+  }
+
+  /** Most OpenAI-compatible endpoints stream. An endpoint that answers one
+      JSON body can turn streaming off here; the reader below still exposes it
+      as the same async iterable. */
+  protected _streaming_enabled(_model: string): boolean {
+    return true;
+  }
+
+  /** Last chance to shape the JSON body for a gateway that needs its own
+      metadata envelope around the OpenAI payload. */
+  protected _decorate_request_body(body: Record<string, any>, _model: string): Record<string, any> {
+    return body;
+  }
+
+  /** Extra headers a gateway needs on the chat call itself. */
+  protected _request_header_overrides(_model: string): Record<string, string> {
+    return {};
   }
 
   static _model_leaf(model: string): string {
@@ -2213,11 +2402,12 @@ export class OpenAICompatClient extends Client {
     const hidden: string[] = [];
     const developer_instruction = this._developer_instruction_model(model);
     const completion_tokens = credit_safe_completion_tokens(model, max_tokens);
+    const wants_stream = this._streaming_enabled(model);
     const create_kwargs: Record<string, any> = {
       model,
       messages: this._msgs(system, messages, model),
-      stream: true,
-      stream_options: { include_usage: true },
+      stream: wants_stream,
+      ...(wants_stream ? { stream_options: { include_usage: true } } : {}),
     };
     if (tools && tools.length) {
       create_kwargs['tools'] = tools.map((tool) => ({
@@ -2301,6 +2491,7 @@ export class OpenAICompatClient extends Client {
     for (const kwargs of attempts) {
       try {
         const { extra_body: body_extra, ...rest } = kwargs;
+        const request_body = this._decorate_request_body({ ...rest, ...(body_extra ?? {}) }, model);
         const res = await httpRequest(`${this._base_url.replace(/\/+$/, '')}/chat/completions`, {
           method: 'POST',
           headers: {
@@ -2308,12 +2499,14 @@ export class OpenAICompatClient extends Client {
             'Content-Type': 'application/json',
             ..._EXTRA,
             ...this._request_headers,
+            ...this._request_header_overrides(model),
           },
-          body: { ...rest, ...(body_extra ?? {}) },
+          body: request_body,
           verify: this._verify,
           signal,
           onActivity,
           timeout: silence_budget(effort, this._base_url),
+          busyRetries: this._busy_retries(),
         });
         if (res.ok) {
           response = res;
@@ -2334,6 +2527,13 @@ export class OpenAICompatClient extends Client {
       throw new Error('judge stream failed');
     }
     try {
+      const content_type = response.headers('content-type') || '';
+      if (!this._streaming_enabled(model) || /application\/json/i.test(content_type)) {
+        const parsed = await this._read_json_response(response, effort);
+        for (const piece of parsed.hidden) hidden.push(piece);
+        if (parsed.content) yield parsed.content;
+        return;
+      }
       for await (const raw of response.events()) {
         let chunk: Record<string, any>;
         try {
@@ -2409,6 +2609,85 @@ export class OpenAICompatClient extends Client {
     }
   }
 
+  /** Read the one JSON body some compatible endpoints return when streaming
+      is off, and expose it through the same fields as the SSE path. */
+  private async _read_json_response(
+    response: Awaited<ReturnType<typeof httpRequest>>,
+    effort: string,
+  ): Promise<{ content: string; hidden: string[] }> {
+    const raw = await response.text();
+    let payload: Record<string, any>;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      payload = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed as Record<string, any>
+        : {};
+    } catch {
+      throw new Error('the provider returned an unreadable answer');
+    }
+    const failure = _stream_error(payload);
+    if (failure) throw failure;
+    const usage = payload['usage'];
+    if (usage && typeof usage === 'object') {
+      const details = usage['prompt_tokens_details'];
+      const cached = details && typeof details === 'object' ? Math.trunc(Number(details['cached_tokens'] ?? 0)) : 0;
+      this._last_usage = {
+        input_tokens: Math.trunc(Number(usage['prompt_tokens'] ?? 0)),
+        output_tokens: Math.trunc(Number(usage['completion_tokens'] ?? 0)),
+        cache_read_input_tokens: cached,
+      };
+    }
+    const choices = payload['choices'];
+    const choice = Array.isArray(choices) && choices[0] && typeof choices[0] === 'object'
+      ? choices[0] as Record<string, any>
+      : {};
+    if (choice['finish_reason']) this._last_finish_reason = String(choice['finish_reason']);
+    const message = choice['message'] && typeof choice['message'] === 'object'
+      ? choice['message'] as Record<string, any>
+      : {};
+    if (message['refusal']) this._last_refusal += String(message['refusal']);
+    const calls = message['tool_calls'];
+    if (Array.isArray(calls)) {
+      for (const entry of calls) {
+        if (!entry || typeof entry !== 'object') continue;
+        const call = entry as Record<string, any>;
+        const fn = call['function'] && typeof call['function'] === 'object' ? call['function'] : {};
+        this._note_tool_call(
+          this._last_tool_calls.length,
+          call['id'] ? String(call['id']) : '',
+          fn['name'] ? String(fn['name']) : '',
+          fn['arguments'] ? String(fn['arguments']) : '',
+        );
+      }
+    }
+    const content_value = message['content'];
+    const content = typeof content_value === 'string'
+      ? content_value
+      : Array.isArray(content_value)
+        ? content_value.map((part) => {
+          if (typeof part === 'string') return part;
+          if (!part || typeof part !== 'object') return '';
+          const value = (part as Record<string, any>)['text'];
+          return value === undefined || value === null ? '' : String(value);
+        }).join('')
+        : '';
+    const hidden: string[] = [];
+    if (normalize_effort(effort) !== 'off') {
+      for (const attr of ['reasoning', 'reasoning_content']) {
+        const value = message[attr];
+        if (!value) continue;
+        const text = String(value);
+        hidden.push(text);
+        try {
+          this.on_reasoning?.(text);
+        } catch {
+          /* a listener that throws must not break the turn */
+        }
+      }
+    }
+    return { content, hidden };
+  }
+
   private static readonly _cap_cache = new Map<string, { cap: number; at: number; ttl: number }>();
   private static readonly _context_cache = new Map<string, { cap: number; at: number; ttl: number }>();
 
@@ -2423,6 +2702,7 @@ export class OpenAICompatClient extends Client {
         headers: { Authorization: `Bearer ${this._key}` },
         verify: this._verify,
         timeout: 6,
+        busyRetries: this._busy_retries(),
       });
       if (response.ok) {
         const payload = await response.json<{ data?: Array<Record<string, any>> }>();
@@ -2468,6 +2748,7 @@ export class OpenAICompatClient extends Client {
         },
         verify: this._verify,
         timeout: 6,
+        busyRetries: this._busy_retries(),
       });
       if (response.ok) {
         const payload = await response.json<{ data?: Array<Record<string, any>> }>();
@@ -2512,47 +2793,89 @@ export class OpenAICompatClient extends Client {
     return cap > 0 ? cap : null;
   }
 
+  /** Providers spell their catalogue endpoint in a few ways: some base URLs
+      already end in `/v1/models`, some in a slash, and some need no key to read
+      the list. Normalise all three before asking. */
+  private _catalog_url(): string {
+    const base = String(this._base_url ?? '').replace(/\/+$/, '');
+    return /\/models$/i.test(base) ? base : `${base}/models`;
+  }
+
+  private _catalog_headers(): Record<string, string> {
+    /* A public /models route is fetched with a marker key, never as a
+       credential: sending `Bearer @public-catalog` makes strict servers 401. */
+    if (this._key === PUBLIC_CATALOG_KEY) return {};
+    return { 'Authorization': `Bearer ${this._key}` };
+  }
+
   override async list_model_entries(): Promise<ModelEntry[]> {
-    const response = await httpRequest(`${this._base_url.replace(/\/+$/, '')}/models`, {
-      headers: {
-        'Authorization': `Bearer ${this._key}`,
-      },
+    const response = await httpRequest(this._catalog_url(), {
+      headers: this._catalog_headers(),
       verify: this._verify,
       timeout: 10,
+      busyRetries: this._busy_retries(),
     });
     if (!response.ok) {
       throw new Error(`the provider answered ${response.status}`);
     }
-    const payload = await response.json<
-      | Array<Record<string, any>>
-      | { data?: Array<Record<string, any>>; models?: Array<Record<string, any>> }
-    >();
-    const rows = Array.isArray(payload)
+    /* Some gateways answer with plain text (a healthcheck) instead of JSON.
+       Reading the body as text first turns that into a clear "no models"
+       answer rather than an unreadable-JSON exception. */
+    let payload: unknown;
+    try {
+      payload = JSON.parse(await response.text());
+    } catch {
+      return [];
+    }
+    const rows: unknown[] = Array.isArray(payload)
       ? payload
-      : payload && Array.isArray(payload.data)
-        ? payload.data
-        : payload && Array.isArray(payload.models)
-          ? payload.models
-          : [];
+      : payload && typeof payload === 'object'
+        ? (() => {
+            const bag = payload as Record<string, any>;
+            for (const key of ['data', 'models', 'result']) {
+              const value = bag[key];
+              if (Array.isArray(value)) return value;
+              if (value && typeof value === 'object') {
+                for (const nested of ['data', 'models', 'result']) {
+                  if (Array.isArray(value[nested])) return value[nested];
+                }
+              }
+            }
+            return [];
+          })()
+        : [];
     const out: ModelEntry[] = [];
     const seen = new Set<string>();
     for (const row of rows) {
-      const raw = typeof row === 'string' ? row : row && typeof row === 'object' ? row['id'] : null;
+      const metadata = row && typeof row === 'object' ? row as Record<string, any> : {};
+      const raw = typeof row === 'string' ? row : metadata['id'] ?? metadata['name'] ?? metadata['model'];
       const id = String(raw ?? '').trim();
       if (!id || seen.has(id)) continue;
-      seen.add(id);
+      /* Catalogue rows also carry embeddings, moderation and image models.
+         They would fail a chat call, so they never enter the picker. */
+      const task = String(metadata['api'] ?? metadata['task'] ?? metadata['type'] ?? '').toLowerCase();
+      if (task && /embed|rerank|image|audio|speech|video|moderation|classif/.test(task)) continue;
       const model = id.startsWith('models/') ? id.slice('models/'.length) : id;
-      const metadata = row && typeof row === 'object' ? row : {};
+      if (is_media_only_model(model)) continue;
+      seen.add(id);
+      seen.add(model);
       const pricing = metadata['pricing'] && typeof metadata['pricing'] === 'object'
         ? metadata['pricing'] as Record<string, unknown>
         : {};
+      const info = metadata['info'] && typeof metadata['info'] === 'object'
+        ? metadata['info'] as Record<string, unknown>
+        : {};
       const free = metadata['free'] === true || metadata['is_free'] === true ||
         metadata['free_tier'] === true || metadata['is_free_tier'] === true ||
+        pricing['tier'] === 'free' || info['tier'] === 'free' ||
         (['prompt', 'completion', 'input', 'output'].some((key) => {
-          const value = Number(pricing[key] ?? metadata[`${key}_price`] ?? metadata[`price_${key}`]);
+          const value = Number(pricing[key] ?? metadata[`${key}_price`] ?? metadata[`price_${key}`] ??
+            metadata[`input_price`] ?? metadata[`output_price`]);
           return Number.isFinite(value) && value === 0;
         }) && ['prompt', 'completion', 'input', 'output'].some((key) =>
-          pricing[key] !== undefined || metadata[`${key}_price`] !== undefined || metadata[`price_${key}`] !== undefined));
+          pricing[key] !== undefined || metadata[`${key}_price`] !== undefined ||
+          metadata[`price_${key}`] !== undefined || metadata[`input_price`] !== undefined ||
+          metadata[`output_price`] !== undefined));
       const architecture = metadata['architecture'] && typeof metadata['architecture'] === 'object'
         ? metadata['architecture'] as Record<string, unknown>
         : {};
@@ -2564,9 +2887,11 @@ export class OpenAICompatClient extends Client {
       const supports_images = Boolean(
         inputModalities?.some((modality) => String(modality).toLowerCase() === 'image') ||
         metadata['supports_images'] === true || metadata['supports_vision'] === true ||
+        metadata['vision'] === true ||
         capabilities['images'] === true || capabilities['vision'] === true || capabilities['image_input'] === true,
       );
       out.push({ id: model, free, supports_images });
+      if (out.length >= 2048) break;
     }
     return out;
   }
@@ -2731,6 +3056,7 @@ export class ZenResponsesClient extends Client {
       verify: this._verify,
       signal,
       onActivity,
+      busyRetries: 0,
     });
     if (response.status === 401) {
       throw new Error('the Zen credential was not accepted');
@@ -2852,6 +3178,10 @@ export interface GatewayStatus {
       signed in. "Not installed" and "installed but not signed in" are
       different problems with different fixes. */
   installed: boolean;
+  /** true when the reader disconnected this gateway but its credential is
+      still on the machine, so it can be switched back on without pasting it
+      again */
+  paused: boolean;
 }
 
 /** Which gateways are switched on, and what the local login actually allows.
@@ -2882,16 +3212,17 @@ const GATEWAY_READERS: Record<string, () => GatewayReader> = {
     };
   },
   opencode: () => {
-    const connected = opencodeAuth.available();
+    const from_app = opencodeApp.available();
+    const connected = opencodeAuth.available() || from_app;
     const billed = connected && opencodeAuth.has_stored();
+    const console_key = !from_app && opencodeAuth.key_kind() === 'console';
     return {
       connected,
-      installed: opencodeAuth.installed(),
-      /* Zen publishes no tier and no pricing, so there is no plan to read.
-         "free tier" is what the `-free` ids are called; a pasted Zen key may
-         additionally carry billing, and the probe sorts out what answers. */
-      plan: !connected ? null : billed ? 'free tier + billed' : 'free tier',
-      mode: 'account',
+      installed: opencodeAuth.installed() || from_app,
+      /* The desktop app serves its own free tier through the local CLI, so
+         that is what the gateway means when the app is installed. */
+      plan: !connected ? null : from_app ? 'OpenCode app · free models' : console_key ? 'Console API key · pay as you go' : billed ? 'free tier + billed' : 'free tier',
+      mode: from_app ? 'app' : console_key ? 'API key' : 'account',
       until: null,
       not_connected: opencodeAuth.installed()
         ? 'the OpenCode app is here but holds no Zen credential — sign in to Zen in it'
@@ -2936,7 +3267,7 @@ const GATEWAY_READERS: Record<string, () => GatewayReader> = {
   },
 };
 
-function gateway_reader(name: string): GatewayReader {
+function gateway_reader_raw(name: string): GatewayReader {
   const read = GATEWAY_READERS[name];
   if (read) return read();
   return {
@@ -2946,6 +3277,23 @@ function gateway_reader(name: string): GatewayReader {
     mode: null,
     until: null,
     not_connected: 'not connected',
+  };
+}
+
+function gateway_reader(name: string): GatewayReader & { disabled: boolean; available: boolean } {
+  const info = gateway_reader_raw(name);
+  const disabled = gatewayState.is_disabled(name);
+  return {
+    ...info,
+    /* what is actually on the machine, and what Forge is willing to use */
+    available: info.connected,
+    disabled,
+    connected: info.connected && !disabled,
+    plan: disabled ? null : info.plan,
+    until: disabled ? null : info.until,
+    not_connected: disabled
+      ? 'disconnected in Forge — reconnect it to use this gateway'
+      : info.not_connected,
   };
 }
 
@@ -2983,19 +3331,34 @@ let blocked = '';
     }
     out.push({
       id: name,
-      label: name === 'codex' ? 'Codex (ChatGPT)' : name === 'opencode' ? 'OpenCode Zen' : name === 'opencode-console' ? 'OpenCode Console' : name === 'opencode-go' ? 'OpenCode Go' : name === 'vercel-gateway' ? 'Vercel AI Gateway' : name === 'cloudflare-gateway' ? 'Cloudflare AI Gateway' : name,
+      label: name === 'codex' ? 'Codex (ChatGPT)' : name === 'opencode' ? opencodeApp.available() ? 'OpenCode app · free models' : 'OpenCode Zen' : name === 'opencode-console' ? 'OpenCode Console' : name === 'opencode-go' ? 'OpenCode Go' : name === 'vercel-gateway' ? 'Vercel AI Gateway' : name === 'cloudflare-gateway' ? 'Cloudflare AI Gateway' : name,
       connected,
       plan: info.plan,
       mode: info.mode,
       renews: info.until,
       offered,
       selected: keep.length ? keep : offered,
-blurb: backend.blurb,
+      blurb: name === 'opencode' && opencodeApp.available()
+        ? 'OpenCode app · free models from its own local service · paid models go through API keys'
+        : name === 'opencode' && opencodeAuth.key_kind() === 'console'
+          ? 'OpenCode app account · Console API key · live account models'
+          : backend.blurb,
       blocked,
       installed: info.installed,
+      paused: info.disabled && info.available,
     });
   }
   return out;
+}
+
+/** true when the picker still offers this model on that backend. Used to
+    refuse a stale pin before a request instead of waiting for a provider
+    timeout on a model it no longer serves. */
+export function backend_offers_model(backend: string, model: string): boolean {
+  const name = String(backend ?? '').trim();
+  const id = String(model ?? '').trim();
+  if (!name || !id || !BACKENDS[name]) return false;
+  return model_choices().some((choice) => choice.backend === name && choice.model === id);
 }
 
 export function is_gateway(name: string): boolean {
@@ -3028,6 +3391,14 @@ export function is_custom_provider(name: string): boolean {
 }
 
 export function open_client(backend: Backend, key?: string | null, verify = true, session_id?: string): Client {
+  if (backend.gateway && gatewayState.is_disabled(backend.name)) {
+    throw new Error(`${backend.name} is disconnected — reconnect it in Settings → Gateways`);
+  }
+  /* The gateway is the app's own free tier: no key is needed in Forge when
+     the app is installed and signed in. */
+  if (backend.name === 'opencode' && opencodeApp.available()) {
+    return new OpenCodeAppClient();
+  }
   if (backend.dialect === 'codex') {
     if (!backend.has_key()) throw new Error('no Codex login on this machine — run `codex login`');
     return new CodexClient(verify);
@@ -3052,6 +3423,10 @@ export function open_client(backend: Backend, key?: string | null, verify = true
     headers['x-opencode-session'] = clean_session.startsWith('ses_') ? clean_session : `ses_${clean_session}`;
   }
   if (backend.name === 'cloudflare-gateway') Object.assign(headers, apiGateways.cloudflare_gateway_header());
-  const base_url = backend.name === 'cloudflare-gateway' ? apiGateways.cloudflare_endpoint() : backend.base_url;
+  const base_url = backend.name === 'cloudflare-gateway'
+    ? apiGateways.cloudflare_endpoint()
+    : backend.name === 'opencode' && opencodeAuth.key_kind() === 'console'
+      ? opencodeAuth.CONSOLE_BASE_URL
+      : backend.base_url;
   return new OpenAICompatClient(base_url, resolved, verify, backend.request_body, headers);
 }
