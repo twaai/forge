@@ -16,7 +16,7 @@ Each chat stays separate when you start a new one:
 ## Download
 
 The 3.3.1 installers are published on the
-[dfssqd releases page](https://github.com/JusDeFruis/dfssqd/releases/tag/v3.3.1).
+[Forge releases page](https://github.com/twaai/forge/releases/tag/v3.3.1).
 A `v*` tag builds the Windows, Linux, and macOS packages on native GitHub Actions
 runners and uploads them to that release.
 
